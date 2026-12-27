@@ -1,0 +1,85 @@
+// 任务列表样式（任务中心页 / 抽屉共用）
+.task-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+
+  &--compact {
+    gap: 6px;
+
+    .task-item {
+      padding: 8px 10px;
+    }
+
+    .task-item__title {
+      font-size: 12.5px;
+    }
+  }
+}
+
+.task-item {
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+
+  &:hover {
+    border-color: var(--color-border-strong);
+  }
+
+  &--active {
+    border-color: var(--color-primary);
+    background: var(--color-primary-soft);
+  }
+
+  &__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  &__title {
+    font-size: 13px;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__meta {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 2px;
+    font-size: 11.5px;
+    color: var(--color-text-faint);
+  }
+
+  &__progress {
+    margin-top: 6px;
+  }
+
+  &__message {
+    margin-top: 4px;
+    font-size: 11.5px;
+    color: var(--color-text-muted);
+  }
+
+  &__error {
+    margin-top: 6px;
+    font-size: 11.5px;
+    color: var(--color-danger);
+    word-break: break-word;
+  }
+
+  &__actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 4px;
+  }
+}

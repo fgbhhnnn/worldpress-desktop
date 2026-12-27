@@ -1,0 +1,15 @@
+// 任务中心页样式
+.tasks-page {
+  &__error {
+    margin-bottom: var(--space-3);
+    font-size: 12.5px;
+    color: var(--color-danger);
+  }
+
+  &__grid {
+    display: grid;
+    grid-template-columns: minmax(300px, 0.85fr) minmax(0, 1.15fr);
+    gap: var(--space-4);
+    align-items: start;
+  }
+}

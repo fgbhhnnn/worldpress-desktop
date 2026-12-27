@@ -1,0 +1,32 @@
+// 公共徽标样式
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+
+  &--neutral {
+    background: var(--color-surface-3);
+    color: var(--color-text-muted);
+  }
+  &--info {
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
+  }
+  &--success {
+    background: var(--color-success-soft);
+    color: var(--color-success);
+  }
+  &--warning {
+    background: var(--color-warning-soft);
+    color: var(--color-warning);
+  }
+  &--danger {
+    background: var(--color-danger-soft);
+    color: var(--color-danger);
+  }
+}

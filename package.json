@@ -1,0 +1,32 @@
+{
+  "name": "worldpress-desktop",
+  "version": "0.1.0",
+  "description": "WordPress 集成管理 SaaS 桌面端（Electron）",
+  "main": "./out/main/index.js",
+  "author": "cxy",
+  "private": true,
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "preview": "electron-vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json"
+  },
+  "dependencies": {
+    "better-sqlite3": "^13.2.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zustand": "^5.1.1"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "electron": "^45.8.2",
+    "electron-vite": "^6.0.0",
+    "sass": "^1.109.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

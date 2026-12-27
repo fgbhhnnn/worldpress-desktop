@@ -1,0 +1,161 @@
+// =============================================================
+// 主题库：每套主题 = 一组 CSS 变量（design token）
+// 规则：组件里只准用 var(--xxx)，禁止写死色值
+// 新增主题：复制一块 [data-theme='<id>']，再去 themes.ts 注册
+// =============================================================
+
+// 与主题无关的公共 token（圆角、阴影、字体、间距）
+:root {
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei',
+    'Noto Sans SC', 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  --sidebar-width: 228px;
+  --topbar-height: 56px;
+}
+
+// ---------- 墨白（light，默认） ----------
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+
+  --color-bg: #f3f5fa;
+  --color-bg-soft: #eaeef6;
+  --color-surface: #ffffff;
+  --color-surface-2: #f7f9fd;
+  --color-surface-3: #eef2fa;
+  --color-border: #e2e7f1;
+  --color-border-strong: #cbd3e3;
+
+  --color-text: #1b2030;
+  --color-text-muted: #5b647a;
+  --color-text-faint: #8a93a8;
+
+  --color-primary: #3d5afe;
+  --color-primary-hover: #2f4be0;
+  --color-primary-soft: #e8ecff;
+  --color-on-primary: #ffffff;
+
+  --color-success: #17915c;
+  --color-success-soft: #e2f5ec;
+  --color-warning: #b26a00;
+  --color-warning-soft: #fdf1dc;
+  --color-danger: #d64545;
+  --color-danger-soft: #fdeaea;
+
+  --shadow-sm: 0 1px 2px rgba(20, 30, 60, 0.06);
+  --shadow-md: 0 8px 24px rgba(20, 30, 60, 0.1);
+  --shadow-lg: 0 24px 60px rgba(20, 30, 60, 0.18);
+}
+
+// ---------- 曜夜（dark） ----------
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-bg: #0e1015;
+  --color-bg-soft: #131720;
+  --color-surface: #171b24;
+  --color-surface-2: #1d222e;
+  --color-surface-3: #232a38;
+  --color-border: #262d3c;
+  --color-border-strong: #364055;
+
+  --color-text: #e8ecf6;
+  --color-text-muted: #9aa4bd;
+  --color-text-faint: #6d7791;
+
+  --color-primary: #6c8cff;
+  --color-primary-hover: #86a1ff;
+  --color-primary-soft: #1d2a4d;
+  --color-on-primary: #0b1020;
+
+  --color-success: #3ecf8e;
+  --color-success-soft: #14352a;
+  --color-warning: #e6b450;
+  --color-warning-soft: #3a2f1a;
+  --color-danger: #ff6b6b;
+  --color-danger-soft: #3a1e22;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.6);
+}
+
+// ---------- 暖沙（sand） ----------
+[data-theme='sand'] {
+  color-scheme: light;
+
+  --color-bg: #f6f1e7;
+  --color-bg-soft: #efe7d8;
+  --color-surface: #fffdf8;
+  --color-surface-2: #faf5ea;
+  --color-surface-3: #f1e8d6;
+  --color-border: #e7dcc8;
+  --color-border-strong: #d2c3a6;
+
+  --color-text: #2e2618;
+  --color-text-muted: #6f6452;
+  --color-text-faint: #9a8f7c;
+
+  --color-primary: #c2571a;
+  --color-primary-hover: #a9480f;
+  --color-primary-soft: #f8e5d4;
+  --color-on-primary: #ffffff;
+
+  --color-success: #3f7d3a;
+  --color-success-soft: #e4f0dc;
+  --color-warning: #a86a12;
+  --color-warning-soft: #f8e9cd;
+  --color-danger: #b83c30;
+  --color-danger-soft: #f6dfd8;
+
+  --shadow-sm: 0 1px 2px rgba(60, 40, 10, 0.08);
+  --shadow-md: 0 8px 24px rgba(60, 40, 10, 0.12);
+  --shadow-lg: 0 24px 60px rgba(60, 40, 10, 0.2);
+}
+
+// ---------- 松林（forest） ----------
+[data-theme='forest'] {
+  color-scheme: light;
+
+  --color-bg: #eef3ec;
+  --color-bg-soft: #e3ebdf;
+  --color-surface: #ffffff;
+  --color-surface-2: #f6faf4;
+  --color-surface-3: #eaf2e7;
+  --color-border: #d5e0d1;
+  --color-border-strong: #bcd0b6;
+
+  --color-text: #1c2a1e;
+  --color-text-muted: #55654f;
+  --color-text-faint: #83917f;
+
+  --color-primary: #2f6b46;
+  --color-primary-hover: #245637;
+  --color-primary-soft: #dceee2;
+  --color-on-primary: #ffffff;
+
+  --color-success: #2f7d52;
+  --color-success-soft: #dff2e6;
+  --color-warning: #9a6a12;
+  --color-warning-soft: #f6ecd2;
+  --color-danger: #b5433d;
+  --color-danger-soft: #f8e1df;
+
+  --shadow-sm: 0 1px 2px rgba(20, 45, 30, 0.08);
+  --shadow-md: 0 8px 24px rgba(20, 45, 30, 0.12);
+  --shadow-lg: 0 24px 60px rgba(20, 45, 30, 0.2);
+}

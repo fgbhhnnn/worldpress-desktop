@@ -1,0 +1,83 @@
+// 设置页样式
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+
+  &__error {
+    font-size: 12.5px;
+    color: var(--color-danger);
+  }
+}
+
+.api-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.api-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+
+  &__main {
+    min-width: 0;
+  }
+
+  &__title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  &__name {
+    font-size: 13.5px;
+    font-weight: 700;
+  }
+
+  &__meta {
+    margin-top: 2px;
+    font-size: 11.5px;
+    color: var(--color-text-faint);
+    font-family: var(--font-mono);
+    word-break: break-all;
+  }
+
+  &__actions {
+    display: flex;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+}
+
+.about-list {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+
+  &__row {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: var(--space-3);
+    font-size: 13px;
+  }
+
+  dt {
+    color: var(--color-text-muted);
+  }
+
+  dd {
+    margin: 0;
+  }
+}
