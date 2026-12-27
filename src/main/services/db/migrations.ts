@@ -79,5 +79,113 @@ export const MIGRATIONS: Migration[] = [
       CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
       CREATE INDEX IF NOT EXISTS idx_task_logs_task ON task_logs(task_id);
     `
+  },
+  {
+    version: 2,
+    name: 'sites-templates-modes-ai',
+    sql: `
+      -- 站点
+      CREATE TABLE IF NOT EXISTS sites (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        domain TEXT NOT NULL DEFAULT '',
+        url TEXT NOT NULL DEFAULT '',
+        credential_id TEXT,
+        status TEXT NOT NULL DEFAULT 'new',
+        stack TEXT NOT NULL DEFAULT 'lemp',
+        wp_path TEXT,
+        wp_user TEXT,
+        wp_version TEXT,
+        php_version TEXT,
+        woo_enabled INTEGER NOT NULL DEFAULT 0,
+        ssl_expires_at TEXT,
+        health_json TEXT,
+        notes TEXT,
+        is_demo INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        last_checked_at TEXT
+      );
+
+      -- 模板库（WordPress 站点模板）
+      CREATE TABLE IF NOT EXISTS templates (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        category TEXT NOT NULL DEFAULT '其他',
+        description TEXT NOT NULL DEFAULT '',
+        theme TEXT NOT NULL,
+        plugins_json TEXT NOT NULL DEFAULT '[]',
+        pages_json TEXT NOT NULL DEFAULT '[]',
+        palette_json TEXT NOT NULL DEFAULT '["#222222","#4f7cff","#f2f4f8"]',
+        source TEXT NOT NULL DEFAULT 'uploaded',
+        enabled INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      -- 修图预设（后台图片配置）
+      CREATE TABLE IF NOT EXISTS image_presets (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        width INTEGER NOT NULL DEFAULT 1000,
+        height INTEGER NOT NULL DEFAULT 1000,
+        padding_percent INTEGER NOT NULL DEFAULT 6,
+        background TEXT NOT NULL DEFAULT '#FFFFFF',
+        format TEXT NOT NULL DEFAULT 'jpeg',
+        quality INTEGER NOT NULL DEFAULT 85,
+        created_at TEXT NOT NULL
+      );
+
+      -- AI 会话与消息
+      CREATE TABLE IF NOT EXISTS ai_threads (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS ai_messages (
+        id TEXT PRIMARY KEY,
+        thread_id TEXT NOT NULL,
+        role TEXT NOT NULL,
+        content TEXT NOT NULL,
+        tools_json TEXT,
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_ai_messages_thread ON ai_messages(thread_id);
+
+      -- AI 用量账本（按自然月汇总）
+      CREATE TABLE IF NOT EXISTS usage_ledger (
+        id TEXT PRIMARY KEY,
+        at TEXT NOT NULL,
+        period TEXT NOT NULL,
+        kind TEXT NOT NULL DEFAULT 'chat',
+        model TEXT,
+        tokens_in INTEGER NOT NULL DEFAULT 0,
+        tokens_out INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE INDEX IF NOT EXISTS idx_usage_period ON usage_ledger(period);
+
+      -- 操作审计
+      CREATE TABLE IF NOT EXISTS audit_logs (
+        id TEXT PRIMARY KEY,
+        at TEXT NOT NULL,
+        site_id TEXT,
+        site_name TEXT,
+        action TEXT NOT NULL,
+        summary TEXT NOT NULL,
+        ok INTEGER NOT NULL DEFAULT 1
+      );
+
+      -- 快照
+      CREATE TABLE IF NOT EXISTS snapshots (
+        id TEXT PRIMARY KEY,
+        site_id TEXT NOT NULL,
+        label TEXT NOT NULL,
+        kind TEXT NOT NULL DEFAULT 'full',
+        remote_path TEXT,
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_snapshots_site ON snapshots(site_id);
+    `
   }
 ]

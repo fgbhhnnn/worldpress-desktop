@@ -1,0 +1,140 @@
+/**
+ * AI 助手：会话、工具循环、用量记账。
+ * 流程：用户消息 → 调网关（带工具）→ 有 tool_calls 就执行 → 把结果喂回 → 直到给出正文。
+ */
+import * as repo from '../db/repositories/ai.repo'
+import { addUsage } from '../db/repositories/usage.repo'
+import { getSetting, setSetting } from '../db/repositories/settings.repo'
+import { getQuotaStatus } from '../account/quota.service'
+import { callGateway, resolveGateway, type GatewayMessage } from './gateway'
+import { runAiTool, toOpenAiTools } from './tools'
+import type { AiMessage, AiStatus, AiThread, AiToolCallInfo } from '@shared/types'
+
+/** 系统提示词：告诉模型它是谁、能做什么、怎么说话 */
+const SYSTEM_PROMPT = [
+  '你是 WorldPress 桌面端里的 AI 助手，帮用户管理 WordPress 站点。',
+  '你可以调用工具：查站点、查内容、建草稿、查商品、改价格、看模板、建快照、跑自检。',
+  '规则：',
+  '1. 需要站点数据时先调用工具，不要编造 id 或数据。',
+  '2. 删除、发布这类不可逆操作不要直接做，先告诉用户去哪里点。',
+  '3. 回答用中文，简短直白；用户是小白时少说术语。',
+  '4. 如果还没配置 AI 或没有额度，直接说明。'
+].join('\n')
+
+/** 最多调用几轮工具 */
+const MAX_TOOL_ROUNDS = 6
+
+/** AI 当前状态（是否已配置、模型、额度） */
+export function getAiStatus(): AiStatus {
+  const cfg = resolveGateway()
+  const quota = getQuotaStatus()
+  const savedModel = getSetting('ai.model') ?? ''
+  return {
+    configured: Boolean(cfg),
+    model: cfg?.model ?? savedModel,
+    baseUrl: cfg?.baseUrl ?? '',
+    quota,
+    hint: cfg
+      ? `当前使用：${cfg.name} · 模型 ${cfg.model}`
+      : '还没有配置 AI：到「设置 → 第三方 API 配置」把「平台 AI 网关」或 OpenAI / DeepSeek 预设填上接口地址和密钥'
+  }
+}
+
+/** 切换模型（存 settings，下次对话生效） */
+export function setAiModel(model: string): AiStatus {
+  setSetting('ai.model', model.trim())
+  return getAiStatus()
+}
+
+/** 估算 tokens（网关没返回 usage 时兜底） */
+function estimateTokens(messages: GatewayMessage[], answer: string): number {
+  const text = JSON.stringify(messages) + answer
+  return Math.max(1, Math.ceil(text.length / 4))
+}
+
+/** 发一条消息：没有 threadId 就新建会话；返回整段会话消息 */
+export async function sendAiMessage(
+  threadId: string | null,
+  text: string
+): Promise<{ thread: AiThread; messages: AiMessage[] }> {
+  const trimmed = text.trim()
+  if (!trimmed) throw new Error('消息不能为空')
+
+  const cfg = resolveGateway()
+  if (!cfg) throw new Error(getAiStatus().hint)
+
+  const quota = getQuotaStatus()
+  if (quota.remainingTokens <= 0) {
+    throw new Error(`本月 AI 额度（${quota.monthlyTokens.toLocaleString()} tokens）已用完，请到「账号」升级套餐`)
+  }
+
+  let thread = threadId ? repo.getThread(threadId) : null
+  if (!thread) thread = repo.createThread(trimmed.slice(0, 24))
+  repo.appendMessage({ threadId: thread.id, role: 'user', content: trimmed })
+
+  const history = repo.listMessages(thread.id).slice(-20)
+  const messages: GatewayMessage[] = [
+    { role: 'system', content: SYSTEM_PROMPT },
+    ...history.map((item) => ({ role: item.role, content: item.content }) as GatewayMessage)
+  ]
+
+  const tools = toOpenAiTools()
+  const toolInfos: AiToolCallInfo[] = []
+  let answer = ''
+
+  for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
+    const result = await callGateway(cfg, messages, tools)
+
+    // 记账：优先用网关返回的 usage，没有就估算
+    const tokensIn = result.tokensIn || 0
+    const tokensOut = result.tokensOut || 0
+    if (tokensIn || tokensOut) addUsage({ model: result.model, tokensIn, tokensOut })
+    else {
+      const estimate = estimateTokens(messages, result.content)
+      addUsage({ model: result.model, tokensIn: estimate, tokensOut: 0 })
+    }
+
+    if (result.toolCalls.length === 0) {
+      answer = result.content.trim()
+      break
+    }
+
+    // 把助手这轮的 tool_calls 按 OpenAI 格式放回上下文
+    messages.push({
+      role: 'assistant',
+      content: result.content || '',
+      tool_calls: result.toolCalls.map((call) => ({
+        id: call.id,
+        type: 'function',
+        function: { name: call.name, arguments: call.arguments }
+      }))
+    })
+
+    for (const call of result.toolCalls) {
+      const outcome = await runAiTool(call.name, call.arguments)
+      toolInfos.push({ name: call.name, ok: outcome.ok, summary: outcome.summary })
+      messages.push({
+        role: 'tool',
+        tool_call_id: call.id,
+        content: JSON.stringify(outcome.result).slice(0, 4000)
+      })
+      if (!outcome.ok) {
+        // 工具失败也继续，让模型自己决定怎么回复
+      }
+    }
+    answer = result.content.trim()
+  }
+
+  if (!answer) answer = '（这轮没有拿到回复，可以换个说法再试一次）'
+
+  repo.appendMessage({
+    threadId: thread.id,
+    role: 'assistant',
+    content: answer,
+    tools: toolInfos.length > 0 ? toolInfos : undefined
+  })
+  repo.touchThread(thread.id)
+
+  const finalThread = repo.getThread(thread.id) ?? thread
+  return { thread: finalThread, messages: repo.listMessages(thread.id) }
+}

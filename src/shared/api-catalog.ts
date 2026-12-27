@@ -53,6 +53,22 @@ export const API_PRESETS: ApiPreset[] = [
     config: { zoneId: '', proxied: false }
   },
   {
+    id: 'openai',
+    name: 'OpenAI（兼容接口）',
+    category: 'AI 模型',
+    baseUrl: 'https://api.openai.com/v1',
+    secretLabel: 'API Key',
+    config: { defaultModel: 'gpt-4.1-mini' }
+  },
+  {
+    id: 'deepseek',
+    name: 'DeepSeek',
+    category: 'AI 模型',
+    baseUrl: 'https://api.deepseek.com/v1',
+    secretLabel: 'API Key',
+    config: { defaultModel: 'deepseek-chat' }
+  },
+  {
     id: 'ai-platform',
     name: '平台 AI 网关',
     category: 'AI 模型',

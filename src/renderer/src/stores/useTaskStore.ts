@@ -21,7 +21,7 @@ interface TaskState {
   /** 手动刷新列表 */
   refresh: () => Promise<void>
   /** 创建任务（成功会自动选中并打开抽屉） */
-  createTask: (kind: string, title: string) => Promise<TaskRecord | null>
+  createTask: (kind: string, title: string, payload?: Record<string, unknown>) => Promise<TaskRecord | null>
   /** 取消任务 */
   cancelTask: (id: string) => Promise<void>
   /** 选中任务并加载它的日志 */
@@ -90,10 +90,10 @@ export const useTaskStore = create<TaskState>((set, get) => ({
     }
   },
 
-  createTask: async (kind, title) => {
+  createTask: async (kind, title, payload) => {
     set({ error: null })
     try {
-      const task = await window.worldpress.tasks.create({ kind, title })
+      const task = await window.worldpress.tasks.create({ kind, title, payload })
       set((state) => ({ tasks: upsertTask(state.tasks, task), selectedId: task.id, drawerOpen: true }))
       void get().selectTask(task.id)
       return task

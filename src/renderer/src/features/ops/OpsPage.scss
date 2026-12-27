@@ -1,0 +1,30 @@
+// 运维页样式
+.ops-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+
+  &__link {
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--color-text);
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover {
+      color: var(--color-primary);
+    }
+  }
+
+  &__sub {
+    font-size: 12px;
+    color: var(--color-text-faint);
+  }
+
+  &__notes {
+    font-size: 12px;
+    color: var(--color-text-muted);
+    max-width: 320px;
+  }
+}

@@ -1,21 +1,255 @@
 /**
- * AI 助手页（占位）：P4 上线。
+ * AI 助手：左侧会话列表，右侧聊天。
+ * 模型、额度来自主进程（平台额度 / 第三方 API 配置中心里的 AI 提供方）。
  */
-import { PlaceholderPage } from '../../components/placeholder-page/PlaceholderPage'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { AiMessage, AiStatus, AiThread } from '@shared/types'
+import type { Navigate } from '../../app/router'
+import { Badge } from '../../components/badge/Badge'
+import { Button } from '../../components/button/Button'
+import { PageHeader } from '../../components/page-header/PageHeader'
+import { formatTime, toErrorMessage } from '../../lib/format'
+import './AiAssistantPage.scss'
 
-export function AiAssistantPage() {
+export interface AiAssistantPageProps {
+  navigate: Navigate
+}
+
+export function AiAssistantPage({ navigate }: AiAssistantPageProps) {
+  const [status, setStatus] = useState<AiStatus | null>(null)
+  const [threads, setThreads] = useState<AiThread[]>([])
+  const [activeId, setActiveId] = useState<string | null>(null)
+  const [messages, setMessages] = useState<AiMessage[]>([])
+  const [text, setText] = useState('')
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [model, setModel] = useState('')
+  const endRef = useRef<HTMLDivElement | null>(null)
+
+  const refreshStatus = useCallback(async () => {
+    try {
+      const fresh = await window.worldpress.ai.status()
+      setStatus(fresh)
+      setModel(fresh.model)
+    } catch (err) {
+      setError(toErrorMessage(err))
+    }
+  }, [])
+
+  const refreshThreads = useCallback(async () => {
+    try {
+      setThreads(await window.worldpress.ai.threads())
+    } catch (err) {
+      setError(toErrorMessage(err))
+    }
+  }, [])
+
+  useEffect(() => {
+    void refreshStatus()
+    void refreshThreads()
+  }, [refreshStatus, refreshThreads])
+
+  // 新消息出来滚到底
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: 'end' })
+  }, [messages])
+
+  const openThread = async (id: string): Promise<void> => {
+    setActiveId(id)
+    try {
+      setMessages(await window.worldpress.ai.messages(id))
+    } catch (err) {
+      setError(toErrorMessage(err))
+    }
+  }
+
+  const newThread = (): void => {
+    setActiveId(null)
+    setMessages([])
+    setError(null)
+  }
+
+  const send = async (): Promise<void> => {
+    const content = text.trim()
+    if (!content || sending) return
+    setSending(true)
+    setError(null)
+    setText('')
+    // 先把用户这句挂上，等主进程返回整段会话再替换
+    const optimistic: AiMessage = {
+      id: `tmp_${Date.now()}`,
+      threadId: activeId ?? '',
+      role: 'user',
+      content,
+      tools: null,
+      createdAt: new Date().toISOString()
+    }
+    setMessages((prev) => [...prev, optimistic])
+    try {
+      const result = await window.worldpress.ai.send(activeId, content)
+      setActiveId(result.thread.id)
+      setMessages(result.messages)
+      await refreshThreads()
+      await refreshStatus()
+    } catch (err) {
+      setError(toErrorMessage(err))
+      setText(content)
+      setMessages((prev) => prev.filter((item) => item.id !== optimistic.id))
+    } finally {
+      setSending(false)
+    }
+  }
+
+  const removeThread = async (thread: AiThread): Promise<void> => {
+    if (!window.confirm(`删除会话「${thread.title}」？`)) return
+    try {
+      await window.worldpress.ai.deleteThread(thread.id)
+      if (activeId === thread.id) newThread()
+      await refreshThreads()
+    } catch (err) {
+      setError(toErrorMessage(err))
+    }
+  }
+
+  const saveModel = async (): Promise<void> => {
+    try {
+      setStatus(await window.worldpress.ai.setModel(model))
+    } catch (err) {
+      setError(toErrorMessage(err))
+    }
+  }
+
   return (
-    <PlaceholderPage
-      icon="spark"
-      phase="P4"
-      title="AI 助手"
-      description="用聊天管站：改内容、改页面、改代码、生成整站模板。默认走平台额度。"
-      points={[
-        '约 60 个受控工具，按站点装了什么插件动态出现',
-        '口述改代码：只给人话摘要 + 预览图 + 撤销按钮',
-        '口述生成整站模板：方案卡 → 确认 → 自动搭出来',
-        '默认走平台额度，按任务选模型'
-      ]}
-    />
+    <div className="ai-page">
+      <PageHeader
+        title="AI 助手"
+        description="用聊天管站：查站点、写草稿、改价格、建快照。默认走平台额度，模型可以在下面改。"
+        actions={
+          <Button variant="outline" icon="sliders" onClick={() => navigate('settings')}>
+            第三方 API 配置
+          </Button>
+        }
+      />
+
+      {status && !status.configured && (
+        <div className="warn-box">
+          {status.hint}
+          <Button size="sm" variant="ghost" onClick={() => navigate('settings')}>
+            去设置
+          </Button>
+        </div>
+      )}
+      {error && <p className="error-text">{error}</p>}
+
+      <div className="ai-page__layout">
+        <aside className="ai-page__threads">
+          <Button size="sm" icon="plus" onClick={newThread}>
+            新对话
+          </Button>
+          <ul className="ai-thread-list">
+            {threads.length === 0 && <li className="hint">还没有会话</li>}
+            {threads.map((thread) => (
+              <li
+                key={thread.id}
+                className={`ai-thread ${thread.id === activeId ? 'ai-thread--active' : ''}`.trim()}
+                onClick={() => void openThread(thread.id)}
+              >
+                <span className="ai-thread__title">{thread.title}</span>
+                <span className="ai-thread__meta">{formatTime(thread.updatedAt)}</span>
+                <button
+                  type="button"
+                  className="ai-thread__del"
+                  aria-label="删除会话"
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    void removeThread(thread)
+                  }}
+                >
+                  ×
+                </button>
+              </li>
+            ))}
+          </ul>
+        </aside>
+
+        <section className="ai-page__chat">
+          <div className="ai-chat__bar">
+            {status && (
+              <>
+                <Badge tone={status.configured ? 'success' : 'warning'}>
+                  {status.configured ? '已配置' : '未配置'}
+                </Badge>
+                <span className="hint">
+                  额度：{status.quota.remainingTokens.toLocaleString()} / {status.quota.monthlyTokens.toLocaleString()} tokens（{status.quota.period}）
+                </span>
+              </>
+            )}
+            <div className="toolbar__spacer" />
+            <input
+              type="text"
+              className="ai-chat__model"
+              value={model}
+              onChange={(event) => setModel(event.target.value)}
+              placeholder="模型名，如 gpt-4.1-mini"
+              title="模型名"
+            />
+            <Button size="sm" variant="ghost" onClick={() => void saveModel()}>
+              保存模型
+            </Button>
+          </div>
+
+          <div className="ai-chat__messages">
+            {messages.length === 0 && (
+              <div className="ai-chat__empty">
+                <p>试试问它：</p>
+                <ul>
+                  <li>「我有哪些站点？帮我查一下健康状态」</li>
+                  <li>「给演示站点写一篇草稿：怎么挑狗绳」</li>
+                  <li>「把演示站里 39 块那个狗绳改成 42 块」</li>
+                  <li>「给宠物用品站建一个快照」</li>
+                </ul>
+              </div>
+            )}
+            {messages.map((message) => (
+              <div key={message.id} className={`ai-msg ai-msg--${message.role}`}>
+                <div className="ai-msg__bubble">
+                  {message.tools && message.tools.length > 0 && (
+                    <div className="ai-msg__tools">
+                      {message.tools.map((tool, index) => (
+                        <span key={index} className={`ai-tool ${tool.ok ? '' : 'ai-tool--fail'}`.trim()}>
+                          {tool.ok ? '✓' : '✗'} {tool.name} · {tool.summary}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  <div className="ai-msg__content">{message.content}</div>
+                </div>
+              </div>
+            ))}
+            {sending && <div className="hint">AI 正在思考…</div>}
+            <div ref={endRef} />
+          </div>
+
+          <div className="ai-chat__composer">
+            <textarea
+              rows={2}
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              placeholder="说一句话，比如：给演示站点写一篇草稿…"
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+                  event.preventDefault()
+                  void send()
+                }
+              }}
+            />
+            <Button icon="spark" loading={sending} onClick={() => void send()}>
+              发送
+            </Button>
+          </div>
+          <p className="hint">Ctrl / ⌘ + Enter 发送。工具执行结果会显示在消息上方。</p>
+        </section>
+      </div>
+    </div>
   )
 }

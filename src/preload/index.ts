@@ -17,7 +17,8 @@ async function invoke<T>(channel: string, payload?: unknown): Promise<T> {
 
 const bridge: WorldpressBridge = {
   app: {
-    info: () => invoke(IPC.appInfo)
+    info: () => invoke(IPC.appInfo),
+    openPath: (path) => invoke(IPC.shellOpenPath, { path })
   },
   settings: {
     get: (key) => invoke(IPC.settingsGet, { key }),
@@ -44,6 +45,70 @@ const bridge: WorldpressBridge = {
     list: () => invoke(IPC.credentialsList),
     save: (input) => invoke(IPC.credentialsSave, input),
     remove: (id) => invoke(IPC.credentialsRemove, { id })
+  },
+  sites: {
+    list: () => invoke(IPC.sitesList),
+    get: (id) => invoke(IPC.sitesGet, { id }),
+    create: (input) => invoke(IPC.sitesCreate, input),
+    update: (input) => invoke(IPC.sitesUpdate, input),
+    remove: (id) => invoke(IPC.sitesRemove, { id }),
+    testConnection: (credentialId) => invoke(IPC.sitesTestConnection, { credentialId }),
+    createDemo: (name) => invoke(IPC.sitesCreateDemo, { name }),
+    setAccess: (payload) => invoke(IPC.sitesSetAccess, payload)
+  },
+  posts: {
+    list: (siteId, type) => invoke(IPC.postsList, { siteId, type }),
+    get: (siteId, id, type) => invoke(IPC.postsGet, { siteId, id, type }),
+    save: (siteId, input) => invoke(IPC.postsSave, { siteId, input }),
+    remove: (siteId, id, type) => invoke(IPC.postsRemove, { siteId, id, type })
+  },
+  products: {
+    list: (siteId) => invoke(IPC.productsList, { siteId }),
+    save: (siteId, input) => invoke(IPC.productsSave, { siteId, input }),
+    remove: (siteId, id) => invoke(IPC.productsRemove, { siteId, id }),
+    importCsv: (siteId, csv) => invoke(IPC.productsImport, { siteId, csv })
+  },
+  templates: {
+    list: () => invoke(IPC.templatesList),
+    upload: (input) => invoke(IPC.templatesUpload, input),
+    toggle: (id, enabled) => invoke(IPC.templatesToggle, { id, enabled }),
+    remove: (id) => invoke(IPC.templatesRemove, { id }),
+    apply: (siteId, templateId) => invoke(IPC.templatesApply, { siteId, templateId })
+  },
+  images: {
+    presets: () => invoke(IPC.imagePresetsList),
+    savePreset: (input) => invoke(IPC.imagePresetsSave, input),
+    removePreset: (id) => invoke(IPC.imagePresetsRemove, { id }),
+    runWhiteBg: (input) => invoke(IPC.imageRun, input),
+    pickFiles: () => invoke(IPC.dialogPickFiles),
+    pickDirectory: () => invoke(IPC.dialogPickDirectory),
+    inspectPath: (path) => invoke(IPC.dialogInspectPath, { path })
+  },
+  snapshots: {
+    list: (siteId) => invoke(IPC.snapshotsList, { siteId }),
+    create: (siteId, label) => invoke(IPC.snapshotsCreate, { siteId, label }),
+    restore: (snapshotId) => invoke(IPC.snapshotsRestore, { snapshotId }),
+    remove: (snapshotId) => invoke(IPC.snapshotsRemove, { snapshotId })
+  },
+  ai: {
+    status: () => invoke(IPC.aiStatus),
+    threads: () => invoke(IPC.aiThreadsList),
+    messages: (threadId) => invoke(IPC.aiMessages, { threadId }),
+    send: (threadId, text) => invoke(IPC.aiSend, { threadId, text }),
+    deleteThread: (id) => invoke(IPC.aiThreadDelete, { id }),
+    setModel: (model) => invoke(IPC.aiSetModel, { model })
+  },
+  account: {
+    overview: () => invoke(IPC.accountOverview),
+    setPlan: (planId) => invoke(IPC.accountSetPlan, { planId })
+  },
+  audit: {
+    list: (limit) => invoke(IPC.auditList, { limit })
+  },
+  system: {
+    stats: () => invoke(IPC.systemStats),
+    healthCheck: (siteId) => invoke(IPC.systemCheckSite, { siteId }),
+    checkSite: (siteId) => invoke(IPC.systemQuickCheck, { siteId })
   }
 }
 

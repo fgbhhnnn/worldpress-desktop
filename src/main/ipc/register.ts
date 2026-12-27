@@ -1,16 +1,11 @@
 /**
- * IPC 注册：只做参数搬运和 Result 包装，不写业务逻辑。
- * 业务都在 services 里；handler 出错统一转成 { ok: false, error }。
+ * IPC 注册（核心）：应用信息、设置、任务、第三方 API 配置、服务器凭据。
+ * 业务都在 services 里；这里只做参数搬运。领域（站点/内容/商品/模板/模式/AI）在 register-domain.ts。
  */
-import { app, ipcMain } from 'electron'
+import { app } from 'electron'
 import { IPC } from '@shared/ipc'
-import type {
-  ApiProviderInput,
-  AppInfo,
-  CreateTaskInput,
-  CredentialInput,
-  Result
-} from '@shared/types'
+import type { ApiProviderInput, AppInfo, CreateTaskInput, CredentialInput } from '@shared/types'
+import { handle } from './helpers'
 import { getSetting, setSetting } from '../services/db/repositories/settings.repo'
 import { listTasks, listTaskLogs } from '../services/db/repositories/tasks.repo'
 import { taskQueue } from '../services/tasks/task-queue'
@@ -25,27 +20,8 @@ import {
   removeCredential,
   saveCredential
 } from '../services/db/repositories/credentials.repo'
-
-/** 成功返回 */
-function ok<T>(data: T): Result<T> {
-  return { ok: true, data }
-}
-
-/** 失败返回：Error.message 直接给用户看，必须是中文可读文案 */
-function fail(error: unknown): Result<never> {
-  return { ok: false, error: error instanceof Error ? error.message : String(error) }
-}
-
-/** 统一注册一个 handle：自动 try/catch + 包装 Result */
-function handle<T>(channel: string, fn: (payload: any) => T | Promise<T>): void {
-  ipcMain.handle(channel, async (_event, payload) => {
-    try {
-      return ok(await fn(payload ?? {}))
-    } catch (error) {
-      return fail(error)
-    }
-  })
-}
+import { registerDomainIpc } from './register-domain'
+import { registerAiIpc } from './register-ai'
 
 /** 注册全部 IPC（主进程启动时调一次） */
 export function registerIpcHandlers(): void {
@@ -69,7 +45,7 @@ export function registerIpcHandlers(): void {
   })
 
   // ---- 任务中心 ----
-  handle(IPC.tasksList, () => listTasks(50))
+  handle(IPC.tasksList, () => listTasks(100))
   handle(IPC.tasksCreate, (input: CreateTaskInput) => {
     if (!input?.kind) throw new Error('缺少任务类型')
     return taskQueue.create({
@@ -112,4 +88,8 @@ export function registerIpcHandlers(): void {
     removeCredential(payload.id)
     return null
   })
+
+  // ---- 领域（站点、内容、商品、模板、模式、快照）与 AI / 账号 ----
+  registerDomainIpc()
+  registerAiIpc()
 }

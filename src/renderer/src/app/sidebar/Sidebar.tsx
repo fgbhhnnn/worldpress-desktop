@@ -48,7 +48,7 @@ export function Sidebar({ route, onNavigate }: SidebarProps) {
       </nav>
 
       <div className="sidebar__footer">
-        <span className="sidebar__version">v0.1.0 · P0 骨架</span>
+        <span className="sidebar__version">v0.1.0 · P0–P5 落地版</span>
       </div>
     </aside>
   )

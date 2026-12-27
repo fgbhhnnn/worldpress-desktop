@@ -12,13 +12,16 @@ import { Topbar } from './topbar/Topbar'
 import './AppShell.scss'
 
 export function AppShell() {
-  const [route, navigate] = useHashRoute()
+  const [state, navigate] = useHashRoute()
   const bootstrapTasks = useTaskStore((state) => state.bootstrap)
 
   // 全局只订阅一次任务事件（内部有 subscribed 标记）
   useEffect(() => {
     bootstrapTasks()
   }, [bootstrapTasks])
+
+  // 「站点详情」在侧边栏里高亮「站点」
+  const activeNav = state.route === 'site' ? 'sites' : state.route
 
   /** 抽屉里点「查看全部」：关抽屉 + 跳任务中心 */
   const openAllTasks = (): void => {
@@ -28,11 +31,11 @@ export function AppShell() {
 
   return (
     <div className="app-shell">
-      <Sidebar route={route} onNavigate={navigate} />
+      <Sidebar route={activeNav} onNavigate={navigate} />
       <div className="app-shell__main">
-        <Topbar route={route} />
+        <Topbar route={activeNav} />
         <main className="app-shell__content">
-          <div className="app-shell__page">{renderRoute(route, navigate)}</div>
+          <div className="app-shell__page">{renderRoute(state.route, state.param, navigate)}</div>
         </main>
       </div>
       <TaskCenterDrawer onOpenAll={openAllTasks} />

@@ -1,61 +1,37 @@
-// 站点页样式
-.sites {
-  &__error {
-    margin-bottom: var(--space-3);
-    font-size: 12.5px;
-    color: var(--color-danger);
+// 站点列表页样式
+.sites-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+
+  &__link {
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--color-text);
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover {
+      color: var(--color-primary);
+    }
   }
 
-  &__note {
-    margin-top: var(--space-3);
+  &__sub {
+    margin-top: 2px;
     font-size: 12px;
     color: var(--color-text-faint);
   }
+
+  &__empty {
+    padding: 20px 16px;
+    color: var(--color-text-faint);
+    font-size: 13px;
+  }
 }
 
-.sites-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-
-  th {
-    text-align: left;
-    padding: 10px 16px;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--color-text-muted);
-    background: var(--color-surface-2);
-    border-bottom: 1px solid var(--color-border);
-    white-space: nowrap;
-  }
-
-  td {
-    padding: 12px 16px;
-    border-bottom: 1px solid var(--color-border);
-    vertical-align: middle;
-  }
-
-  tr:last-child td {
-    border-bottom: none;
-  }
-
-  &__label {
-    font-weight: 600;
-  }
-
-  &__mono {
-    font-family: var(--font-mono);
-    font-size: 12px;
-  }
-
-  &__time {
-    color: var(--color-text-muted);
-    font-size: 12px;
-    white-space: nowrap;
-  }
-
-  &__actions {
-    text-align: right;
-    white-space: nowrap;
-  }
+.site-create {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }

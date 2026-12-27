@@ -112,3 +112,6 @@ export interface CreateTaskInput {
   title: string
   payload?: Record<string, unknown>
 }
+
+// 业务领域类型（站点 / 内容 / 商品 / 模板 / 模式 / AI / 额度 / 审计 / 快照）统一从这里取
+export * from './domain'

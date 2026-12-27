@@ -1,4 +1,4 @@
-// 全局样式入口：主题 token + 基础样式
-// 组件样式由组件自己 import，不放这里
+// 全局样式入口：主题 token + 基础样式 + 公共数据展示样式
 @use './themes/themes';
 @use './base';
+@use './data';

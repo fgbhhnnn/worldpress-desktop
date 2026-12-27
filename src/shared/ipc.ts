@@ -27,7 +27,79 @@ export const IPC = {
   /** 服务器凭据 */
   credentialsList: 'credentials:list',
   credentialsSave: 'credentials:save',
-  credentialsRemove: 'credentials:remove'
+  credentialsRemove: 'credentials:remove',
+
+  /** 站点 */
+  sitesList: 'sites:list',
+  sitesGet: 'sites:get',
+  sitesCreate: 'sites:create',
+  sitesUpdate: 'sites:update',
+  sitesRemove: 'sites:remove',
+  sitesTestConnection: 'sites:test-connection',
+  sitesCreateDemo: 'sites:create-demo',
+  sitesSetAccess: 'sites:set-access',
+
+  /** 内容（文章 / 页面） */
+  postsList: 'posts:list',
+  postsGet: 'posts:get',
+  postsSave: 'posts:save',
+  postsRemove: 'posts:remove',
+
+  /** 商品（WooCommerce） */
+  productsList: 'products:list',
+  productsSave: 'products:save',
+  productsRemove: 'products:remove',
+  productsImport: 'products:import',
+
+  /** 模板库 */
+  templatesList: 'templates:list',
+  templatesUpload: 'templates:upload',
+  templatesRemove: 'templates:remove',
+  templatesToggle: 'templates:toggle',
+  templatesApply: 'templates:apply',
+
+  /** 模式：修图（白底图） */
+  imagePresetsList: 'image-presets:list',
+  imagePresetsSave: 'image-presets:save',
+  imagePresetsRemove: 'image-presets:remove',
+  imageRun: 'image:run',
+
+  /** 打开本地文件/目录（用系统文件管理器） */
+  shellOpenPath: 'shell:open-path',
+
+  /** 系统文件选择框 */
+  dialogPickFiles: 'dialog:pick-files',
+  /** 检查一个本地路径是否存在、是文件还是目录 */
+  dialogInspectPath: 'dialog:inspect-path',
+  dialogPickDirectory: 'dialog:pick-directory',
+
+  /** 快照 */
+  snapshotsList: 'snapshots:list',
+  snapshotsCreate: 'snapshots:create',
+  snapshotsRestore: 'snapshots:restore',
+  snapshotsRemove: 'snapshots:remove',
+
+  /** AI 助手 */
+  aiStatus: 'ai:status',
+  aiThreadsList: 'ai:threads-list',
+  aiThreadDelete: 'ai:thread-delete',
+  aiMessages: 'ai:messages',
+  aiSend: 'ai:send',
+  aiSetModel: 'ai:set-model',
+
+  /** 账号 / 额度 */
+  accountOverview: 'account:overview',
+  accountSetPlan: 'account:set-plan',
+
+  /** 审计日志 */
+  auditList: 'audit:list',
+
+  /** 首页统计 */
+  systemStats: 'system:stats',
+  /** 站点健康检查（创建任务） */
+  systemCheckSite: 'system:check-site',
+  /** 站点健康检查（立即返回结果） */
+  systemQuickCheck: 'system:quick-check'
 } as const
 
 export type IpcChannel = (typeof IPC)[keyof typeof IPC]

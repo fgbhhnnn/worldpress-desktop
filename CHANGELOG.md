@@ -2,28 +2,69 @@
 
 所有重要改动都记在这里。格式：`- [模块] 动词 + 做了什么`。
 
-## [Unreleased]
+## [0.1.0] - 2026-12-27 · P0–P5 落地
 
-### 新增
-- [工程] 从 0 搭起 Electron + electron-vite + React + TypeScript + SCSS 骨架
-- [规则] 新增 AGENTS.md 项目规则（文件行数、抽象、SCSS、主题库、组件化、注释、变更记录、第三方 API 配置）
-- [主进程] SQLite 初始化与版本化迁移（settings / secrets / api_providers / credentials / tasks / task_logs）
-- [安全] secret-store：safeStorage 加密，开发环境兜底本地 key 文件 AES-256-GCM
-- [任务] 持久任务队列（排队 → 运行 → 成功/失败/取消），事件推送到渲染层
-- [任务] 系统自检任务：数据库、加密通道、第三方 API 配置、凭据解密校验
-- [IPC] 统一通道表 + preload 桥（window.worldpress）+ Result 结构
-- [第三方 API] 配置中心：列表、新增/编辑、启停、删除，密钥加密入库，内置阿里云抠图等预设
-- [凭据] 服务器凭据存储（加密密码/私钥，不回传明文）
-- [界面] AppShell：侧边栏、顶栏、任务中心抽屉、页面路由
-- [界面] 主题库：墨白 / 曜夜 / 暖沙 / 松林四套，设置里可切换并持久化
-- [界面] 首页、站点、任务中心、设置页；批量 / AI / 运维 / 账号占位页
-- [公共组件] Button、Card、Badge、Field、Modal、EmptyState、PageHeader、ProgressBar、Icon
-- [主进程] 未捕获异常 / 未处理 Promise 拒绝兜底日志
+### 新增 · 站点与装站
+- [站点] 站点表与增删改查（sites 表）：名称、域名、凭据、状态、栈、目录、版本、Woo、健康信息
+- [站点] 新建站点弹窗、站点列表（状态徽标 / 显式「演示数据」徽标）
+- [站点] 演示站点（本地演示数据，不连服务器，含文章 / 页面 / 商品）
+- [SSH] ssh2 连接封装 `SshSession`（exec / sudo 密码走 stdin / SFTP 写远程文件）
+- [SSH] 连接体检 `checkConnection`：OS、内核、面板（宝塔 / 1Panel）、Nginx、PHP、MySQL、延迟
+- [装站] 一键装站任务 `site.install`：环境探测 → 装 LEMP（apt / dnf）→ 建库 → WP-CLI 装 WordPress → Nginx 配置 → Let’s Encrypt → WooCommerce（可选）→ 加固 → 生成应用密码
+- [装站] 支持 Ubuntu / Debian / Rocky / Alma 9；检测到宝塔 / 1Panel 走面板模式（不重装、不抢端口）
+- [站点] 健康检查：任务 `site.health` + 立即检查（REST ping 或演示数据）
+- [站点] 站点详情页 6 个 Tab：概览、内容、商品、快照、日志、设置
+- [站点] 设置 Tab：基础信息、凭据绑定、应用密码 / WooCommerce 密钥补填（加密入库）、删除站点
+
+### 新增 · 模板库
+- [模板] 模板表 + 6 个内置站点模板（外贸 B2B / 商城 / 博客 / 作品集 / 餐饮 / 企业）
+- [模板] 上传模板 zip（manifest.json 或主题目录）、启停、删除（内置不可删）
+- [模板] 模板库页面：卡片、预览色块、分类、来源、套用到站点
+- [模板] 套用模板任务 `template.apply`：装主题 → 装插件 → 建页面 → 设首页 → 刷新固定链接（演示站点走演示日志）
+
+### 新增 · 模式中心（修图 · 白底图）
+- [图片] 本地白底图算法 `processWhiteBg`：边缘平均色泛洪去背 → 裁主体 → 留白居中 → 指定尺寸 / 格式 / 质量（sharp，离线）
+- [图片] 修图任务 `mode.white-bg`：文件 / 文件夹 / zip（防路径穿越）→ 输出目录 → 自动打 zip → 前后对比缩略图 + 报告
+- [图片] 修图预设（后台图片配置）4 个：独立站 1000 / 淘宝 800 / 亚马逊 2000 / 透明 PNG；可增改删
+- [模式] 模式中心页面：选来源（含路径直填）、选预设、开始、结果面板（打开输出目录）
+
+### 新增 · 内容与商品
+- [内容] WordPress REST 客户端（Application Password 基本认证）+ 内容服务（文章 / 页面列表、详情、保存、删除）
+- [商品] WooCommerce REST 客户端（wc/v3）+ 商品服务（列表、保存、删除）
+- [商品] CSV 批量导入：表头 name 必填，可选 sku / price / description，按 SKU 更新
+- [内容] 站点详情 · 内容 Tab：文章 / 页面切换、编辑弹窗、新建、删除
+- [商品] 站点详情 · 商品 Tab：列表、新增、编辑、删除
+- [批量] 批量页：CSV 导入 + 解析行数预览 + 导入结果（新建 / 更新 / 失败 + 错误）
+
+### 新增 · AI 助手与额度
+- [AI] 网关解析（第三方 API 配置中心里的「AI 模型」提供方：平台网关 > OpenAI > DeepSeek）
+- [AI] 工具集 9 个：list_sites / check_site_health / list_content / create_draft / list_products / update_product_price / list_templates / create_snapshot / run_system_check
+- [AI] 工具循环 `sendAiMessage`：最多 6 轮工具调用、工具结果回填、用量记账（无 usage 估算）
+- [AI] AI 会话与消息表、会话列表 / 切换 / 删除；AI 助手页面（工具卡片、模型设置、未配置提示）
+- [额度] usage_ledger 用量账本 + 套餐目录（免费 / 专业 / 团队 / 企业）+ 账号页（额度进度、套餐切换）
+- [AI] API 预设新增：OpenAI（兼容接口）、DeepSeek
+
+### 新增 · 快照 / 审计 / 运维
+- [快照] 快照表 + `snapshot.create`（服务器 tar 文件 + mysqldump 尽力而为）/ `snapshot.restore` 任务
+- [快照] 站点详情 · 快照 Tab：列表、打快照、回滚、删除
+- [审计] audit_logs 表 + 写点（建站 / 改站 / 删站 / 装站 / 套模板 / 快照 / 回滚）
+- [运维] 运维页：站点健康（全部检查）+ 操作审计列表
+- [首页] 首页改版：真实统计、快捷入口、最近任务、最近操作
+
+### 新增 · 工程
+- [工程] 数据库迁移 v2：sites / templates / image_presets / ai_threads / ai_messages / usage_ledger / audit_logs / snapshots
+- [工程] IPC 拆分：helpers / register-domain / register-ai；新增站点、内容、商品、模板、模式、快照、AI、账号、审计、文件选择等通道
+- [工程] preload 桥扩展：sites / posts / products / templates / images / snapshots / ai / account / audit / system
+- [工程] 路由支持参数（#/site/<id>）；导航新增模板库、模式中心
+- [工程] 公共样式 `_data.scss`（data-table / toolbar / hint / stat-grid / 提示框）
+- [工程] 测试：引入 vitest；tests/csv、tests/limits、tests/white-bg（14 条断言）
+- [工程] 脚本 `npm test`；依赖新增 ssh2、sharp、adm-zip、vitest
+- [文档] AGENTS.md 更新阶段说明与测试规则；README 更新
 
 ### 修复
-- [工程] 修复 tsconfig 的 baseUrl 在 TypeScript 7 下被移除的报错，改用相对 paths
-- [工程] 修复 features 子组件里相对路径多了一层导致找不到公共组件的问题
-- [工程] 补充 `*.scss` 模块类型声明（assets.d.ts）
+- [工程] 修复安全提示：`sharp` 在 Electron Linux 下的兼容性警告（实测可用）
+- [工程] 修复导出 `patchSite`、ssh-client 流错误类型等类型问题
 
 ### 修改
-- 无
+- [界面] 侧边栏版本号改为「v0.1.0 · P0–P5 落地版」
+- [设置] 第三方 API 预设改为逐个 INSERT OR IGNORE：老库也能补上新增的 OpenAI / DeepSeek 预设

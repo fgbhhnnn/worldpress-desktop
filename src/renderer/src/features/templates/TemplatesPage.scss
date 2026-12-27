@@ -1,0 +1,96 @@
+// 模板库页面样式
+.templates-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.templates-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 14px;
+}
+
+.template-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+
+  &--off {
+    opacity: 0.55;
+  }
+
+  &__preview {
+    position: relative;
+    height: 92px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    font-weight: 700;
+
+    i {
+      position: absolute;
+      right: 14px;
+      bottom: 12px;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      display: block;
+    }
+  }
+
+  &__body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 14px;
+  }
+
+  &__title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+
+    h3 {
+      font-size: 15px;
+      font-weight: 600;
+    }
+  }
+
+  &__desc {
+    font-size: 12.5px;
+    color: var(--color-text-muted);
+    line-height: 1.6;
+    min-height: 40px;
+  }
+
+  &__meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 12px;
+    color: var(--color-text-faint);
+    word-break: break-all;
+  }
+
+  &__footer {
+    margin-top: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    justify-content: flex-end;
+  }
+}
