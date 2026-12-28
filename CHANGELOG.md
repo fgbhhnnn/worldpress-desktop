@@ -93,5 +93,15 @@
 - [设置] 新增「本地电脑工具」开关（settings `ai.localTools`，默认关）；关闭时这组工具不出现在 AI 的工具列表里
 - [工程] tests/local-tools.test.ts 覆盖路径沙箱判定
 
+## [0.1.4] - 2026-12-28 · 模板本地预览
+
+### 新增
+- [模板] 模板卡片新增「本地预览」：本机用 PHP 内置服务器 + SQLite 跑一套 WordPress，装好自动打开浏览器（任务 template.preview）
+- [模板] 运行时首次自动下载（PHP 约 8MB、WordPress 约 41MB、SQLite 插件、wp-cli），存在 userData/preview-runtime，之后不再下
+- [模板] 每套模板一个独立预览目录 preview-sites/<templateId>，改过的内容一直留着，再点预览直接打开
+- [模板] 预览后台账号 admin / worldpress，只监听 127.0.0.1，端口按模板固定（8291 起）；应用退出自动停掉全部预览
+- [修复] Windows 上 PHP 运行时 404：static-php-cli 的 common 没有 Windows 包，Windows 改用 windows/spc-max 的 php-8.4.8-cli-win.zip（单文件 php.exe，含 sqlite3 / pdo_sqlite / curl / gd / zip）
+- [修复] 复制预览站点目录改用 fs.cpSync，不再依赖 tar；解压 tar.gz 仍用系统 tar
+
 ### 文档
 - [截图] 新增 docs/screenshots 共 14 张页面截图（首页、站点、站点详情/内容/商品、模板库、模式中心、批量、AI 助手、运维、任务中心、账号、设置、新建站点弹窗）

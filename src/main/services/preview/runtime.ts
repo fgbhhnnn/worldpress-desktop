@@ -5,7 +5,7 @@
  * 端口固定从 8291 起按模板分配，重启后同一模板还是同一个地址。
  */
 import { spawn, type ChildProcess } from 'node:child_process'
-import { createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { arch, platform } from 'node:os'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
@@ -46,14 +46,20 @@ export function previewSiteDir(templateId: string): string {
   return join(previewSitesDir(), templateId)
 }
 
-/** 当前平台对应的静态 PHP 包名；没有对应包就返回 null */
-function phpAsset(): string | null {
+/** 当前平台对应的 PHP 静态包：Linux/macOS 用 common，Windows 用 spc-max（单文件 php.exe） */
+function phpAsset(): { url: string; file: string; kind: 'tar.gz' | 'zip' } | null {
   const os = platform()
   const cpu = arch()
-  const osName = os === 'win32' ? 'windows' : os === 'darwin' ? 'macos' : os === 'linux' ? 'linux' : ''
+  if (os === 'win32') {
+    if (cpu !== 'x64') return null
+    const file = `php-${PHP_VERSION}-cli-win.zip`
+    return { url: `https://dl.static-php.dev/static-php-cli/windows/spc-max/${file}`, file, kind: 'zip' }
+  }
+  const osName = os === 'darwin' ? 'macos' : os === 'linux' ? 'linux' : ''
   const cpuName = cpu === 'arm64' ? 'aarch64' : cpu === 'x64' ? 'x86_64' : ''
   if (!osName || !cpuName) return null
-  return `php-${PHP_VERSION}-cli-${osName}-${cpuName}.tar.gz`
+  const file = `php-${PHP_VERSION}-cli-${osName}-${cpuName}.tar.gz`
+  return { url: `https://dl.static-php.dev/static-php-cli/common/${file}`, file, kind: 'tar.gz' }
 }
 
 /** PHP 可执行文件路径 */
@@ -92,10 +98,15 @@ export async function ensureRuntime(onProgress: (text: string) => void): Promise
   if (!existsSync(phpBin())) {
     const asset = phpAsset()
     if (!asset) throw new Error(`本地预览暂不支持这个系统（${platform()} ${arch()}）`)
-    onProgress('下载 PHP 运行时（约 8MB，只需一次）')
-    const archive = join(dir, asset)
-    await download(`https://dl.static-php.dev/static-php-cli/common/${asset}`, archive, (pct) => onProgress(`下载 PHP ${pct}`))
-    await extractTarGz(archive, join(dir, 'php'))
+    onProgress('下载 PHP 运行时（约 9MB，只需一次）')
+    const archive = join(dir, asset.file)
+    await download(asset.url, archive, (pct) => onProgress(`下载 PHP ${pct}`))
+    if (asset.kind === 'zip') {
+      mkdirSync(join(dir, 'php'), { recursive: true })
+      new AdmZip(archive).extractAllTo(join(dir, 'php'), true)
+    } else {
+      await extractTarGz(archive, join(dir, 'php'))
+    }
   }
   const wpSrc = join(dir, 'wordpress')
   if (!existsSync(join(wpSrc, 'wp-includes', 'version.php'))) {
@@ -145,17 +156,10 @@ require_once ABSPATH . 'wp-settings.php';
 `
 }
 
-/** 复制目录（用 tar，Windows 也可用；排除缓存目录） */
+/** 复制目录（Node 自带 cpSync，跨平台） */
 async function copyDir(from: string, to: string): Promise<void> {
   mkdirSync(to, { recursive: true })
-  await new Promise<void>((resolve, reject) => {
-    const child = spawn('tar', ['-cf', '-', '-C', from, '.'])
-    const extract = spawn('tar', ['-xf', '-', '-C', to])
-    child.stdout.pipe(extract.stdin)
-    child.on('error', reject)
-    extract.on('error', reject)
-    extract.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`复制站点目录失败，退出码 ${code}`))))
-  })
+  cpSync(from, to, { recursive: true })
 }
 
 /** 准备某套模板的预览站点目录（已存在则直接复用，改动都留着） */
