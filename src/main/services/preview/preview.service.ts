@@ -9,9 +9,11 @@ import { getTemplate } from '../db/repositories/templates.repo'
 import type { TaskContext } from '../tasks/task-queue'
 import {
   ensureRuntime,
+  markPreviewReady,
   openPreview,
   portFor,
   prepareSite,
+  previewCoreInstalled,
   previewInstalled,
   runWpCli,
   startPreviewServer
@@ -59,31 +61,53 @@ async function runPreview(ctx: TaskContext, templateId: string, template: NonNul
 
   ctx.progress(30, '复制 WordPress 文件到预览目录（首次约 1 分钟，之后不再复制）')
   const siteDir = await prepareSite(templateId, port)
-
   if (!previewInstalled(templateId)) {
-    ctx.progress(45, '安装 WordPress')
-    await wp(
-      siteDir,
-      [
-        'core', 'install',
-        `--url=http://127.0.0.1:${port}`,
-        `--title=${template.name}`,
-        `--admin_user=${PREVIEW_ADMIN.user}`,
-        `--admin_password=${PREVIEW_ADMIN.password}`,
-        `--admin_email=${PREVIEW_ADMIN.email}`,
-        '--skip-email'
-      ],
-      '安装 WordPress'
-    )
+    if (previewCoreInstalled(templateId)) {
+      ctx.log('info', 'WordPress 上次已经装过，继续补装主题、插件和页面')
+    } else {
+      ctx.progress(45, '安装 WordPress')
+      await wp(
+        siteDir,
+        [
+          'core', 'install',
+          `--url=http://127.0.0.1:${port}`,
+          `--title=${template.name}`,
+          `--admin_user=${PREVIEW_ADMIN.user}`,
+          `--admin_password=${PREVIEW_ADMIN.password}`,
+          `--admin_email=${PREVIEW_ADMIN.email}`,
+          '--skip-email'
+        ],
+        '安装 WordPress'
+      )
+    }
     ctx.progress(60, `安装主题 ${template.theme}`)
     await wp(siteDir, ['theme', 'install', template.theme, '--activate'], '安装主题')
-    if (template.plugins.length > 0) {
-      ctx.progress(72, `安装插件 ${template.plugins.join('、')}`)
-      await wp(siteDir, ['plugin', 'install', ...template.plugins, '--activate'], '安装插件')
+    // 插件一个个装：某个装不上或激活失败（比如需要真实域名、要求 HTTPS）只告警不中断，
+    // 本地预览以看效果为主，不能因为一个插件把整套预览搞挂
+    for (const plugin of template.plugins) {
+      ctx.progress(72, `安装插件 ${plugin}`)
+      try {
+        await wp(siteDir, ['plugin', 'install', plugin, '--no-activate'], `安装插件 ${plugin}`)
+        const activated = await runWpCli(siteDir, ['plugin', 'activate', plugin])
+        if (activated.code !== 0) {
+          const tail = (activated.stderr || activated.stdout).trim().split('\n').slice(-2).join(' | ')
+          ctx.log('warn', `插件 ${plugin} 装好了但激活失败，先跳过激活：${tail}`)
+        }
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error)
+        ctx.log('warn', `插件 ${plugin} 本地装不上，已跳过：${reason}`)
+      }
     }
     let homeId = ''
     for (const page of template.pages) {
       ctx.progress(85, `创建页面：${page.title}`)
+      const existing = await runWpCli(siteDir, ['post', 'list', '--post_type=page', `--name=${page.slug}`, '--field=ID', '--format=ids'])
+      const existingId = existing.stdout.trim().split(/\s+/)[0] ?? ''
+      if (existingId) {
+        ctx.log('info', `页面已存在，跳过：${page.title}`)
+        if (page.slug === 'home') homeId = existingId
+        continue
+      }
       const id = await wp(
         siteDir,
         ['post', 'create', '--post_type=page', `--post_title=${page.title}`, `--post_name=${page.slug}`, '--post_status=publish', '--porcelain'],
@@ -96,6 +120,9 @@ async function runPreview(ctx: TaskContext, templateId: string, template: NonNul
       await wp(siteDir, ['option', 'update', 'page_on_front', homeId], '设置首页')
     }
     await wp(siteDir, ['rewrite', 'structure', '/%postname%/', '--hard'], '设置固定链接')
+    await wp(siteDir, ['rewrite', 'flush', '--hard'], '刷新固定链接')
+    markPreviewReady(templateId)
+    ctx.log('info', `本地预览装好了。后台：http://127.0.0.1:${port}/wp-admin  账号 ${PREVIEW_ADMIN.user} / ${PREVIEW_ADMIN.password}`)
     await wp(siteDir, ['rewrite', 'flush', '--hard'], '刷新固定链接')
     ctx.log('info', `本地预览装好了。后台：http://127.0.0.1:${port}/wp-admin  账号 ${PREVIEW_ADMIN.user} / ${PREVIEW_ADMIN.password}`)
   } else {

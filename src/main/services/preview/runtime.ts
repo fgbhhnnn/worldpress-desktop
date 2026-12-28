@@ -258,7 +258,17 @@ export async function openPreview(url: string): Promise<void> {
   await shell.openExternal(url)
 }
 
-/** 预览站点是否已经装好 */
+/** 预览站点是否已经完整装好（装完主题、插件、页面后才写标记文件） */
 export function previewInstalled(templateId: string): boolean {
+  return existsSync(join(previewSiteDir(templateId), '.worldpress-ready'))
+}
+
+/** 装完后写标记：上次半路失败的话，下次会跳过 WordPress 内核安装继续补装 */
+export function markPreviewReady(templateId: string): void {
+  writeFileSync(join(previewSiteDir(templateId), '.worldpress-ready'), new Date().toISOString())
+}
+
+/** WordPress 内核是否已装过（看数据库文件在不在） */
+export function previewCoreInstalled(templateId: string): boolean {
   return existsSync(join(previewSiteDir(templateId), 'wp-content', 'database', '.ht.sqlite'))
 }
