@@ -19,6 +19,7 @@ export function SettingsPage() {
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [modalOpen, setModalOpen] = useState(false)
+  const [localTools, setLocalTools] = useState(false)
   const [editing, setEditing] = useState<ApiProviderConfig | null>(null)
 
   /** 拉第三方配置 + 应用信息 */
@@ -30,6 +31,7 @@ export function SettingsPage() {
       ])
       setApiConfigs(configs)
       setAppInfo(info)
+      setLocalTools((await window.worldpress.settings.get('ai.localTools')) === 'on')
       setError(null)
     } catch (err) {
       setError(toErrorMessage(err))
@@ -60,6 +62,17 @@ export function SettingsPage() {
     }
   }
 
+  /** 本地电脑工具总开关：开了之后 AI 才能读写用户目录里的文件、跑命令 */
+  const toggleLocalTools = async (): Promise<void> => {
+    try {
+      const next = !localTools
+      await window.worldpress.settings.set('ai.localTools', next ? 'on' : 'off')
+      setLocalTools(next)
+    } catch (err) {
+      setError(toErrorMessage(err))
+    }
+  }
+
   const openCreate = (): void => {
     setEditing(null)
     setModalOpen(true)
@@ -81,6 +94,16 @@ export function SettingsPage() {
 
       <Card title="外观主题" subtitle="主题库内置 4 套配色，切换后自动记住">
         <ThemePicker />
+      </Card>
+
+      <Card title="本地电脑工具" subtitle="让 AI 助手能读写你电脑上的文件、执行命令。默认关闭">
+        <label className="api-form__check">
+          <input type="checkbox" checked={localTools} onChange={() => void toggleLocalTools()} />
+          允许 AI 操作用户目录（{localTools ? '已开启' : '已关闭'}）
+        </label>
+        <p className="hint">
+          只限你自己的用户目录，碰不到系统目录。读文件直接执行；写文件和跑命令每次都会弹窗让你点确认。
+        </p>
       </Card>
 
       <Card

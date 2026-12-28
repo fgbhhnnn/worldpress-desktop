@@ -7,6 +7,7 @@ import { listPosts, savePost } from '../wp/content.service'
 import { listProducts, saveProduct } from '../wp/woo.service'
 import { listTemplates } from '../db/repositories/templates.repo'
 import { taskQueue } from '../tasks/task-queue'
+import { localTools, localToolsEnabled } from './local-tools'
 
 /** 一个 AI 工具定义 */
 export interface AiTool {
@@ -190,9 +191,14 @@ export const AI_TOOLS: AiTool[] = [
   }
 ]
 
+/** 当前生效的工具：本地工具只在开关打开时加入 */
+export function activeTools(): AiTool[] {
+  return localToolsEnabled() ? [...AI_TOOLS, ...localTools()] : AI_TOOLS
+}
+
 /** 转成 OpenAI tools 数组（提供给 chat/completions） */
 export function toOpenAiTools(): Array<Record<string, unknown>> {
-  return AI_TOOLS.map((tool) => ({
+  return activeTools().map((tool) => ({
     type: 'function',
     function: { name: tool.name, description: tool.description, parameters: tool.parameters }
   }))
@@ -200,7 +206,7 @@ export function toOpenAiTools(): Array<Record<string, unknown>> {
 
 /** 执行一个工具：解析 JSON 参数、找工具、兜住错误 */
 export async function runAiTool(name: string, argsJson: string): Promise<AiToolOutcome> {
-  const tool = AI_TOOLS.find((item) => item.name === name)
+  const tool = activeTools().find((item) => item.name === name)
   if (!tool) return { ok: false, summary: `没有这个工具：${name}`, result: { error: `未知工具 ${name}` } }
   try {
     const args = argsJson ? (JSON.parse(argsJson) as Record<string, unknown>) : {}
@@ -239,5 +245,9 @@ function summarize(name: string, result: unknown): string {
   }
   if (name === 'create_snapshot') return '已提交快照任务'
   if (name === 'run_system_check') return '已提交系统自检任务'
+  if (name === 'list_local_dir') return Array.isArray(result) ? `目录里 ${result.length} 项` : '已列出目录'
+  if (name === 'read_local_file') return `已读取 ${(result as { path?: string }).path ?? '文件'}`
+  if (name === 'write_local_file') return `已写入 ${(result as { path?: string }).path ?? '文件'}`
+  if (name === 'run_local_command') return '命令已执行'
   return '已完成'
 }

@@ -7,11 +7,12 @@ import { addUsage } from '../db/repositories/usage.repo'
 import { getSetting, setSetting } from '../db/repositories/settings.repo'
 import { getQuotaStatus } from '../account/quota.service'
 import { callGateway, resolveGateway, type GatewayMessage } from './gateway'
+import { localToolsEnabled } from './local-tools'
 import { runAiTool, toOpenAiTools } from './tools'
 import type { AiMessage, AiStatus, AiThread, AiToolCallInfo } from '@shared/types'
 
 /** 系统提示词：告诉模型它是谁、能做什么、怎么说话 */
-const SYSTEM_PROMPT = [
+const SYSTEM_PROMPT_BASE = [
   '你是 WorldPress 桌面端里的 AI 助手，帮用户管理 WordPress 站点。',
   '你可以调用工具：查站点、查内容、建草稿、查商品、改价格、看模板、建快照、跑自检。',
   '规则：',
@@ -20,6 +21,17 @@ const SYSTEM_PROMPT = [
   '3. 回答用中文，简短直白；用户是小白时少说术语。',
   '4. 如果还没配置 AI 或没有额度，直接说明。'
 ].join('\n')
+
+/** 本地工具开启时追加的说明 */
+const SYSTEM_PROMPT_LOCAL = [
+  '另外你还能操作用户自己的电脑：列目录、读文件、写文件、执行命令，但只能碰用户主目录里的东西。',
+  '写文件和执行命令会弹窗让用户确认，被拒绝就如实告诉用户，不要反复重试同一条命令。'
+].join('\n')
+
+/** 按当前开关拼系统提示词 */
+function systemPrompt(): string {
+  return localToolsEnabled() ? `${SYSTEM_PROMPT_BASE}\n${SYSTEM_PROMPT_LOCAL}` : SYSTEM_PROMPT_BASE
+}
 
 /** 最多调用几轮工具 */
 const MAX_TOOL_ROUNDS = 6
@@ -94,7 +106,7 @@ export async function sendAiMessage(
 
   const history = repo.listMessages(thread.id).slice(-20)
   const messages: GatewayMessage[] = [
-    { role: 'system', content: SYSTEM_PROMPT },
+    { role: 'system', content: systemPrompt() },
     ...history.map((item) => ({ role: item.role, content: item.content }) as GatewayMessage)
   ]
 
