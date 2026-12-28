@@ -9,6 +9,7 @@ import type {
   AiStreamEvent,
   AiThread,
   AppInfo,
+  CodexStatus,
   ApiProviderConfig,
   ApiProviderInput,
   AuditRecord,
@@ -145,6 +146,20 @@ export interface WorldpressBridge {
     /** 切换当前使用的 AI 提供方（第三方配置的 id） */
     setProvider(providerId: string): Promise<AiStatus>
     setModel(model: string): Promise<AiStatus>
+  }
+  codex: {
+    status(): Promise<CodexStatus>
+    /** 下载安装（创建任务，立即返回任务） */
+    install(): Promise<TaskRecord>
+    /** 开始设备码登录（ChatGPT 账号，浏览器自动打开） */
+    loginStart(): Promise<CodexStatus>
+    /** 取消设备码登录 */
+    loginCancel(): Promise<CodexStatus>
+    /** 用 OpenAI API Key 登录 */
+    loginApiKey(apiKey: string): Promise<CodexStatus>
+    logout(): Promise<CodexStatus>
+    /** 改 Codex 工作目录 */
+    setCwd(cwd: string): Promise<CodexStatus>
   }
   account: {
     overview(): Promise<AccountOverview>

@@ -8,6 +8,7 @@ import { getSetting, setSetting } from '../db/repositories/settings.repo'
 import { getQuotaStatus } from '../account/quota.service'
 import { callGateway, resolveGateway, type GatewayMessage } from './gateway'
 import { localToolsEnabled } from './local-tools'
+import { codexSelected, getCodexCwd, runCodexTurn } from './codex.service'
 import { runAiTool, toOpenAiTools } from './tools'
 import type { AiMessage, AiStatus, AiThread, AiToolCallInfo } from '@shared/types'
 
@@ -86,6 +87,47 @@ export interface StreamHandlers {
 }
 
 /** 发一条消息：没有 threadId 就新建会话；边生成边回调，最后返回整段会话消息 */
+/**
+ * 用本机 Codex CLI 跑一轮：续聊靠 thread.codexSession（codex exec resume）。
+ * 工具明细（命令、改文件）边跑边推，整轮结束落库。
+ */
+async function sendViaCodex(
+  thread: AiThread,
+  text: string,
+  handlers?: StreamHandlers
+): Promise<{ thread: AiThread; messages: AiMessage[] }> {
+  repo.appendMessage({ threadId: thread.id, role: 'user', content: text })
+  const model = getSetting('ai.codex.model') ?? ''
+  try {
+    const result = await runCodexTurn(
+      { prompt: text, sessionId: thread.codexSession || undefined, cwd: getCodexCwd(), model: model || undefined },
+      {
+        onDelta: (delta) => handlers?.onDelta(delta),
+        onToolStart: (name) => handlers?.onToolStart(name),
+        onToolDone: (info) => handlers?.onToolDone(info)
+      }
+    )
+    if (result.threadId && result.threadId !== thread.codexSession) {
+      repo.setCodexSession(thread.id, result.threadId)
+    }
+    repo.appendMessage({
+      threadId: thread.id,
+      role: 'assistant',
+      content: result.text || '（Codex 没有返回文字）',
+      tools: result.tools.length > 0 ? result.tools : undefined
+    })
+    addUsage({ model: model || 'codex-cli', tokensIn: result.usage.input, tokensOut: result.usage.output })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    repo.appendMessage({ threadId: thread.id, role: 'assistant', content: `Codex 出错了：${message}` })
+  }
+  repo.touchThread(thread.id)
+  const finalThread = repo.getThread(thread.id) ?? thread
+  const done = { thread: finalThread, messages: repo.listMessages(thread.id) }
+  handlers?.onDone(done)
+  return done
+}
+
 export async function sendAiMessage(
   threadId: string | null,
   text: string,
@@ -104,6 +146,10 @@ export async function sendAiMessage(
 
   let thread = threadId ? repo.getThread(threadId) : null
   if (!thread) thread = repo.createThread(trimmed.slice(0, 24))
+
+  // 选了 Codex CLI 就整轮交给本机 codex exec，不走网关
+  if (codexSelected()) return sendViaCodex(thread, trimmed, handlers)
+
   repo.appendMessage({ threadId: thread.id, role: 'user', content: trimmed })
 
   const history = repo.listMessages(thread.id).slice(-20)

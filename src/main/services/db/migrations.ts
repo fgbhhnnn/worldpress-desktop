@@ -188,4 +188,11 @@ export const MIGRATIONS: Migration[] = [
       CREATE INDEX IF NOT EXISTS idx_snapshots_site ON snapshots(site_id);
     `
   }
+,
+  {
+    version: 3,
+    name: 'ai-thread-codex-session',
+    // Codex CLI 续聊用的 session id（普通会话为空）
+    sql: `ALTER TABLE ai_threads ADD COLUMN codex_session TEXT NOT NULL DEFAULT ''`
+  }
 ]

@@ -7,7 +7,7 @@ import { IPC } from '@shared/ipc'
 import type { ApiProviderInput, AppInfo, CreateTaskInput, CredentialInput } from '@shared/types'
 import { handle } from './helpers'
 import { getSetting, setSetting } from '../services/db/repositories/settings.repo'
-import { listTasks, listTaskLogs } from '../services/db/repositories/tasks.repo'
+import { getTask, listTasks, listTaskLogs } from '../services/db/repositories/tasks.repo'
 import { taskQueue } from '../services/tasks/task-queue'
 import {
   listApiProviders,
@@ -45,6 +45,7 @@ export function registerIpcHandlers(): void {
   })
 
   // ---- 任务中心 ----
+  handle(IPC.tasksGet, (payload: { id: string }) => getTask(payload.id))
   handle(IPC.tasksList, () => listTasks(100))
   handle(IPC.tasksCreate, (input: CreateTaskInput) => {
     if (!input?.kind) throw new Error('缺少任务类型')

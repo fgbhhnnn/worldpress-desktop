@@ -12,6 +12,7 @@ export const IPC = {
 
   /** 任务中心 */
   tasksList: 'tasks:list',
+  tasksGet: 'tasks:get',
   tasksCreate: 'tasks:create',
   tasksCancel: 'tasks:cancel',
   tasksLogs: 'tasks:logs',
@@ -91,6 +92,14 @@ export const IPC = {
   /** 主进程 → 渲染层：AI 流式事件（正文片段 / 工具进度 / 完成） */
   aiEvent: 'ai:event',
   aiSetModel: 'ai:set-model',
+  /** Codex CLI（本机） */
+  codexStatus: 'codex:status',
+  codexInstall: 'codex:install',
+  codexLoginStart: 'codex:login-start',
+  codexLoginCancel: 'codex:login-cancel',
+  codexLoginApiKey: 'codex:login-api-key',
+  codexLogout: 'codex:logout',
+  codexSetCwd: 'codex:set-cwd',
 
   /** 账号 / 额度 */
   accountOverview: 'account:overview',

@@ -7,6 +7,7 @@ import { registerSystemCheckHandler } from './system-check'
 import { installSiteTask } from '../../installer/installer'
 import { applyTemplateTask } from '../../templates/templates.service'
 import { previewTemplateTask } from '../../preview/preview.service'
+import { installCodexTask } from '../../ai/codex.service'
 import { createSnapshotTask, restoreSnapshotTask } from '../../snapshots/snapshots.service'
 import { whiteBgTask } from '../../images/white-bg-task'
 import { checkSite, requireSite } from '../../sites/sites.service'
@@ -30,6 +31,7 @@ export function registerTaskHandlers(): void {
   taskQueue.register('site.health', siteHealthTask)
   taskQueue.register('template.apply', applyTemplateTask)
   taskQueue.register('template.preview', previewTemplateTask)
+  taskQueue.register('codex.install', installCodexTask as unknown as (c: TaskContext, p: Record<string, unknown>) => Promise<Record<string, unknown> | void>)
   taskQueue.register('snapshot.create', createSnapshotTask as unknown as (c: TaskContext, p: Record<string, unknown>) => Promise<Record<string, unknown> | void>)
   taskQueue.register('snapshot.restore', restoreSnapshotTask)
   taskQueue.register('mode.white-bg', whiteBgTask as unknown as (c: TaskContext, p: Record<string, unknown>) => Promise<Record<string, unknown> | void>)

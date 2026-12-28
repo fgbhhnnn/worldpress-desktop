@@ -12,6 +12,7 @@ import { PageHeader } from '../../components/page-header/PageHeader'
 import { toErrorMessage } from '../../lib/format'
 import { ApiConfigFormModal } from './components/ApiConfigFormModal'
 import { ThemePicker } from './components/ThemePicker'
+import { CodexCard } from './CodexCard'
 import './SettingsPage.scss'
 
 export function SettingsPage() {
@@ -158,6 +159,8 @@ export function SettingsPage() {
           </ul>
         )}
       </Card>
+
+      <CodexCard />
 
       <Card title="关于">
         <dl className="about-list">

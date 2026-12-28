@@ -5,6 +5,15 @@ import { BrowserWindow, type IpcMainInvokeEvent } from 'electron'
 import { IPC } from '@shared/ipc'
 import { handle } from './helpers'
 import { getAiStatus, sendAiMessage, setAiModel, setAiProvider } from '../services/ai/agent'
+import {
+  cancelCodexLogin,
+  getCodexStatus,
+  loginCodexWithApiKey,
+  logoutCodex,
+  setCodexCwd,
+  startCodexLogin
+} from '../services/ai/codex.service'
+import { taskQueue } from '../services/tasks/task-queue'
 import * as aiRepo from '../services/db/repositories/ai.repo'
 import { getAccountOverview, setAccountPlan } from '../services/account/quota.service'
 import { listAudit } from '../services/db/repositories/audit.repo'
@@ -33,6 +42,15 @@ export function registerAiIpc(): void {
   })
   handle(IPC.aiSetProvider, (payload: { providerId: string }) => setAiProvider(payload.providerId))
   handle(IPC.aiSetModel, (payload: { model: string }) => setAiModel(payload.model))
+
+  // Codex CLI（本机）
+  handle(IPC.codexStatus, () => getCodexStatus())
+  handle(IPC.codexInstall, () => taskQueue.create({ kind: 'codex.install', title: '下载安装 Codex CLI' }))
+  handle(IPC.codexLoginStart, () => startCodexLogin())
+  handle(IPC.codexLoginCancel, () => cancelCodexLogin())
+  handle(IPC.codexLoginApiKey, (payload: { apiKey: string }) => loginCodexWithApiKey(payload.apiKey))
+  handle(IPC.codexLogout, () => logoutCodex())
+  handle(IPC.codexSetCwd, (payload: { cwd: string }) => setCodexCwd(payload.cwd))
 
   handle(IPC.accountOverview, () => getAccountOverview())
   handle(IPC.accountSetPlan, (payload: { planId: string }) => setAccountPlan(payload.planId))

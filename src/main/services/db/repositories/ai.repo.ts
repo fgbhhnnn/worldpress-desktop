@@ -10,6 +10,7 @@ interface ThreadRow {
   title: string
   created_at: string
   updated_at: string
+  codex_session: string
 }
 
 interface MessageRow {
@@ -23,7 +24,13 @@ interface MessageRow {
 
 /** 行 → 会话 */
 function mapThread(row: ThreadRow): AiThread {
-  return { id: row.id, title: row.title, createdAt: row.created_at, updatedAt: row.updated_at }
+  return {
+    id: row.id,
+    title: row.title,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    codexSession: row.codex_session ?? ''
+  }
 }
 
 /** 行 → 消息（工具信息解析失败就忽略） */
@@ -76,6 +83,11 @@ export function touchThread(id: string, title?: string): void {
   } else {
     getDb().prepare('UPDATE ai_threads SET updated_at = ? WHERE id = ?').run(now, id)
   }
+}
+
+/** 记下 Codex CLI 的 session id（续聊用，空字符串表示清空） */
+export function setCodexSession(id: string, sessionId: string): void {
+  getDb().prepare('UPDATE ai_threads SET codex_session = ? WHERE id = ?').run(sessionId, id)
 }
 
 /** 删除会话（消息一起删） */

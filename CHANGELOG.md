@@ -113,5 +113,14 @@
 - [修复] 应用重启后预览站点打不开（127.0.0.1 连接被拒）：启动时自动拉起已装好的预览站点
 - [改进] AI 系统提示补充：命令按系统写语法、失败先看 stderr、检查预览用 list_local_previews
 
+## [0.1.5] - 2026-12-28 · 内置 Codex CLI
+
+### 新增
+- [AI] 内置 OpenAI 官方 Codex CLI（固定版本 rust-v0.180.0）：设置页新增「Codex CLI」卡片，首次点「下载安装」从 GitHub Releases 下对应平台的预编译包（约 120–200MB，任务 codex.install，进度可见），装到 userData/codex-runtime，登录态和配置放独立的 userData/codex-home，不碰用户自己的 ~/.codex
+- [AI] 两种登录：ChatGPT 账号设备码登录（自动打开浏览器，卡片上显示一次性验证码）、OpenAI API Key 登录（key 只经 stdin 交给 codex，不进我们的库）
+- [AI] AI 助手提供方下拉新增「Codex CLI（本机）」：选中后整轮对话走 `codex exec --json`，续聊用 `codex exec resume`（session id 存在 ai_threads.codex_session，迁移 v3），命令和改文件边跑边显示在消息上
+- [AI] Codex 只能读写设置里的「工作目录」（默认 userData/codex-workspace），sandbox 用 workspace-write，approval_policy=never（非交互环境不能弹审批）
+- [工程] 任务新增 tasks:get 通道（按 id 查单个任务进度）
+
 ### 文档
 - [截图] 新增 docs/screenshots 共 14 张页面截图（首页、站点、站点详情/内容/商品、模板库、模式中心、批量、AI 助手、运维、任务中心、账号、设置、新建站点弹窗）

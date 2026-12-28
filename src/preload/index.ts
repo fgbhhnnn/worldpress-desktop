@@ -105,6 +105,15 @@ const bridge: WorldpressBridge = {
     deleteThread: (id) => invoke(IPC.aiThreadDelete, { id }),
     setModel: (model) => invoke(IPC.aiSetModel, { model })
   },
+  codex: {
+    status: () => invoke(IPC.codexStatus),
+    install: () => invoke(IPC.codexInstall),
+    loginStart: () => invoke(IPC.codexLoginStart),
+    loginCancel: () => invoke(IPC.codexLoginCancel),
+    loginApiKey: (apiKey) => invoke(IPC.codexLoginApiKey, { apiKey }),
+    logout: () => invoke(IPC.codexLogout),
+    setCwd: (cwd) => invoke(IPC.codexSetCwd, { cwd })
+  },
   account: {
     overview: () => invoke(IPC.accountOverview),
     setPlan: (planId) => invoke(IPC.accountSetPlan, { planId })

@@ -3,7 +3,7 @@
  * 模型、额度来自主进程（平台额度 / 第三方 API 配置中心里的 AI 提供方）。
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { AiMessage, AiStatus, AiThread, ApiProviderConfig } from '@shared/types'
+import type { AiMessage, AiStatus, AiThread, ApiProviderConfig, CodexStatus } from '@shared/types'
 import type { Navigate } from '../../app/router'
 import { Badge } from '../../components/badge/Badge'
 import { Button } from '../../components/button/Button'
@@ -28,15 +28,18 @@ export function AiAssistantPage({ navigate }: AiAssistantPageProps) {
   const [runningTool, setRunningTool] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [providers, setProviders] = useState<ApiProviderConfig[]>([])
+  const [codex, setCodex] = useState<CodexStatus | null>(null)
   const endRef = useRef<HTMLDivElement | null>(null)
 
   const refreshStatus = useCallback(async () => {
     try {
-      const [fresh, configs] = await Promise.all([
+      const [fresh, configs, codexStatus] = await Promise.all([
         window.worldpress.ai.status(),
-        window.worldpress.apiConfigs.list()
+        window.worldpress.apiConfigs.list(),
+        window.worldpress.codex.status()
       ])
       setStatus(fresh)
+      setCodex(codexStatus)
       // 只列出能用的 AI 提供方（已启用、填了接口地址和密钥）
       setProviders(
         configs.filter((item) => item.category === 'AI 模型' && item.enabled && item.baseUrl && item.hasSecret)
@@ -159,7 +162,7 @@ export function AiAssistantPage({ navigate }: AiAssistantPageProps) {
         }
       />
 
-      {status && !status.configured && (
+      {status && !status.configured && status.providerId !== 'codex-cli' && (
         <div className="warn-box">
           {status.hint}
           <Button size="sm" variant="ghost" onClick={() => navigate('settings')}>
@@ -213,7 +216,7 @@ export function AiAssistantPage({ navigate }: AiAssistantPageProps) {
               </>
             )}
             <div className="toolbar__spacer" />
-            {providers.length > 0 && (
+            {(providers.length > 0 || codex?.installed) && (
               <select
                 className="ai-chat__provider"
                 value={status?.providerId ?? ''}
@@ -225,6 +228,11 @@ export function AiAssistantPage({ navigate }: AiAssistantPageProps) {
                     {item.name} · {String(item.config.defaultModel || '默认模型')}
                   </option>
                 ))}
+                {codex?.installed && (
+                  <option value="codex-cli">
+                    Codex CLI（本机）{codex.loggedIn ? '' : '· 未登录'}
+                  </option>
+                )}
               </select>
             )}
           </div>
@@ -277,6 +285,7 @@ export function AiAssistantPage({ navigate }: AiAssistantPageProps) {
             <textarea
               rows={2}
               value={text}
+              disabled={status?.providerId === 'codex-cli' && !codex?.loggedIn}
               onChange={(event) => setText(event.target.value)}
               placeholder="说一句话，比如：给演示站点写一篇草稿…"
               onKeyDown={(event) => {

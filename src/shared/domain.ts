@@ -240,6 +240,8 @@ export interface AiThread {
   title: string
   createdAt: string
   updatedAt: string
+  /** Codex CLI 的 session id（续聊用，普通会话为空） */
+  codexSession: string
 }
 
 /** AI 调用过的一个工具（界面展示成小卡片） */
@@ -257,6 +259,30 @@ export interface AiMessage {
   content: string
   tools: AiToolCallInfo[] | null
   createdAt: string
+}
+
+/** Codex CLI（本机）的状态 */
+export interface CodexStatus {
+  /** 二进制是否已下载安装 */
+  installed: boolean
+  /** 版本号，没装为空 */
+  version: string
+  /** 是否已登录（ChatGPT 账号或 API Key） */
+  loggedIn: boolean
+  /** 登录详情（账号名等，没登录为空） */
+  loginDetail: string
+  /** 设备码登录是否进行中 */
+  loginPending: boolean
+  /** 设备码登录要打开的链接 */
+  loginUrl: string
+  /** 设备码登录的一次性码 */
+  loginCode: string
+  /** 最近一次登录失败原因 */
+  loginError: string
+  /** Codex 工作目录（只能在里面读写） */
+  cwd: string
+  /** 当前 AI 提供方是不是 Codex CLI */
+  selected: boolean
 }
 
 /** AI 是否已配置 + 额度 */
