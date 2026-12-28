@@ -3,7 +3,7 @@
  * 模型、额度来自主进程（平台额度 / 第三方 API 配置中心里的 AI 提供方）。
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { AiMessage, AiStatus, AiThread } from '@shared/types'
+import type { AiMessage, AiStatus, AiThread, ApiProviderConfig } from '@shared/types'
 import type { Navigate } from '../../app/router'
 import { Badge } from '../../components/badge/Badge'
 import { Button } from '../../components/button/Button'
@@ -23,14 +23,20 @@ export function AiAssistantPage({ navigate }: AiAssistantPageProps) {
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [model, setModel] = useState('')
+  const [providers, setProviders] = useState<ApiProviderConfig[]>([])
   const endRef = useRef<HTMLDivElement | null>(null)
 
   const refreshStatus = useCallback(async () => {
     try {
-      const fresh = await window.worldpress.ai.status()
+      const [fresh, configs] = await Promise.all([
+        window.worldpress.ai.status(),
+        window.worldpress.apiConfigs.list()
+      ])
       setStatus(fresh)
-      setModel(fresh.model)
+      // 只列出能用的 AI 提供方（已启用、填了接口地址和密钥）
+      setProviders(
+        configs.filter((item) => item.category === 'AI 模型' && item.enabled && item.baseUrl && item.hasSecret)
+      )
     } catch (err) {
       setError(toErrorMessage(err))
     }
@@ -111,9 +117,10 @@ export function AiAssistantPage({ navigate }: AiAssistantPageProps) {
     }
   }
 
-  const saveModel = async (): Promise<void> => {
+  /** 切换当前使用的 AI 提供方（每个提供方的模型在「第三方 API 配置」里单独选） */
+  const changeProvider = async (providerId: string): Promise<void> => {
     try {
-      setStatus(await window.worldpress.ai.setModel(model))
+      setStatus(await window.worldpress.ai.setProvider(providerId))
     } catch (err) {
       setError(toErrorMessage(err))
     }
@@ -185,17 +192,20 @@ export function AiAssistantPage({ navigate }: AiAssistantPageProps) {
               </>
             )}
             <div className="toolbar__spacer" />
-            <input
-              type="text"
-              className="ai-chat__model"
-              value={model}
-              onChange={(event) => setModel(event.target.value)}
-              placeholder="模型名，如 gpt-4.1-mini"
-              title="模型名"
-            />
-            <Button size="sm" variant="ghost" onClick={() => void saveModel()}>
-              保存模型
-            </Button>
+            {providers.length > 0 && (
+              <select
+                className="ai-chat__provider"
+                value={status?.providerId ?? ''}
+                title="当前使用的 AI 提供方"
+                onChange={(event) => void changeProvider(event.target.value)}
+              >
+                {providers.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name} · {String(item.config.defaultModel || '默认模型')}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
 
           <div className="ai-chat__messages">

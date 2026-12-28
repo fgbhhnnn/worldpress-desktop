@@ -262,6 +262,8 @@ export interface AiMessage {
 /** AI 是否已配置 + 额度 */
 export interface AiStatus {
   configured: boolean
+  /** 当前用的第三方配置 id（如 openai / deepseek / ai-platform），没选为空 */
+  providerId: string
   model: string
   baseUrl: string
   quota: QuotaStatus

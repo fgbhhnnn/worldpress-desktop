@@ -85,6 +85,7 @@ export const IPC = {
   aiThreadDelete: 'ai:thread-delete',
   aiMessages: 'ai:messages',
   aiSend: 'ai:send',
+  aiSetProvider: 'ai:set-provider',
   aiSetModel: 'ai:set-model',
 
   /** 账号 / 额度 */

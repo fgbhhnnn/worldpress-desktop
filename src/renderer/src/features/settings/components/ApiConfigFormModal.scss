@@ -25,4 +25,9 @@
     font-size: 12.5px;
     color: var(--color-danger);
   }
+
+  // 自定义模型名输入框，跟在下拉下面
+  &__custom-model {
+    margin-top: var(--space-2);
+  }
 }

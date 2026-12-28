@@ -46,12 +46,15 @@ export function resolveGateway(): GatewayConfig | null {
   const candidates = listApiProviders()
     .filter((item) => item.category === 'AI 模型' && item.enabled && item.baseUrl && item.hasSecret)
     .sort((a, b) => providerWeight(a.id) - providerWeight(b.id))
-  const provider = candidates[0]
+  // 用户在 AI 助手里指定了用哪个提供方就用哪个；否则按优先级取第一个
+  const chosen = getSetting('ai.provider') ?? ''
+  const provider = candidates.find((item) => item.id === chosen) ?? candidates[0]
   if (!provider) return null
   const apiKey = getSecret(`api.${provider.id}`)
   if (!apiKey) return null
+  // 模型以该提供方自己的 config.defaultModel 为准，不再全局共用一个模型名
   const configModel = typeof provider.config.defaultModel === 'string' ? provider.config.defaultModel : ''
-  const model = getSetting('ai.model') || configModel || 'gpt-4.1-mini'
+  const model = configModel || getSetting('ai.model') || 'gpt-4.1-mini'
   return {
     providerId: provider.id,
     name: provider.name,

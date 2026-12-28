@@ -24,23 +24,30 @@ const SYSTEM_PROMPT = [
 /** 最多调用几轮工具 */
 const MAX_TOOL_ROUNDS = 6
 
-/** AI 当前状态（是否已配置、模型、额度） */
+/** AI 当前状态（是否已配置、用的哪个提供方和模型、额度） */
 export function getAiStatus(): AiStatus {
   const cfg = resolveGateway()
   const quota = getQuotaStatus()
   const savedModel = getSetting('ai.model') ?? ''
   return {
     configured: Boolean(cfg),
+    providerId: cfg?.providerId ?? (getSetting('ai.provider') ?? ''),
     model: cfg?.model ?? savedModel,
     baseUrl: cfg?.baseUrl ?? '',
     quota,
     hint: cfg
-      ? `当前使用：${cfg.name} · 模型 ${cfg.model}`
+      ? `当前使用：${cfg.name} · 模型 ${cfg.model || '平台默认'}`
       : '还没有配置 AI：到「设置 → 第三方 API 配置」把「平台 AI 网关」或 OpenAI / DeepSeek 预设填上接口地址和密钥'
   }
 }
 
-/** 切换模型（存 settings，下次对话生效） */
+/** 切换当前使用的提供方（存 settings，下次对话生效） */
+export function setAiProvider(providerId: string): AiStatus {
+  setSetting('ai.provider', providerId.trim())
+  return getAiStatus()
+}
+
+/** 切换模型（存 settings，下次对话生效；模型优先看提供方自己的配置） */
 export function setAiModel(model: string): AiStatus {
   setSetting('ai.model', model.trim())
   return getAiStatus()

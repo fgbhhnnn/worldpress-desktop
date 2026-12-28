@@ -6,6 +6,7 @@
  */
 import { useEffect, useState } from 'react'
 import { API_PRESETS, findApiPreset } from '@shared/api-catalog'
+import { CUSTOM_MODEL, modelOptionsFor } from '@shared/model-catalog'
 import type { ApiProviderConfig } from '@shared/types'
 import { Button } from '../../../components/button/Button'
 import { Field } from '../../../components/field/Field'
@@ -28,10 +29,33 @@ export function ApiConfigFormModal({ open, initial, onClose, onSaved }: ApiConfi
   const [category, setCategory] = useState('')
   const [baseUrl, setBaseUrl] = useState('')
   const [configText, setConfigText] = useState('{}')
+  const [modelChoice, setModelChoice] = useState('')
+  const [customModel, setCustomModel] = useState('')
   const [secret, setSecret] = useState('')
   const [enabled, setEnabled] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+
+  /** 把 config.defaultModel 填进模型下拉：在常用清单里就选中，否则归到自定义 */
+  const applyModelState = (providerIdValue: string, config: Record<string, unknown>): void => {
+    const current = typeof config.defaultModel === 'string' ? config.defaultModel : ''
+    const known = modelOptionsFor(providerIdValue).some((option) => option.id === current)
+    setModelChoice(known ? current : CUSTOM_MODEL)
+    setCustomModel(known ? '' : current)
+  }
+
+  /** 模型下拉变更：选中的模型写回 config.defaultModel，JSON 文本同步更新 */
+  const changeModel = (choice: string): void => {
+    setModelChoice(choice)
+    const model = choice === CUSTOM_MODEL ? customModel.trim() : choice
+    setConfigText(mergeDefaultModel(configText, model))
+  }
+
+  /** 自定义模型名变更 */
+  const changeCustomModel = (value: string): void => {
+    setCustomModel(value)
+    setConfigText(mergeDefaultModel(configText, value.trim()))
+  }
 
   /** 把预设填进表单 */
   const applyPreset = (presetIdValue: string): void => {
@@ -42,6 +66,7 @@ export function ApiConfigFormModal({ open, initial, onClose, onSaved }: ApiConfi
     setCategory(preset.category)
     setBaseUrl(preset.baseUrl)
     setConfigText(JSON.stringify(preset.config, null, 2))
+    applyModelState(preset.id, preset.config)
     setSecret('')
   }
 
@@ -56,6 +81,7 @@ export function ApiConfigFormModal({ open, initial, onClose, onSaved }: ApiConfi
       setCategory(initial.category)
       setBaseUrl(initial.baseUrl)
       setConfigText(JSON.stringify(initial.config, null, 2))
+      applyModelState(initial.id, initial.config)
       setSecret('')
       setEnabled(initial.enabled)
     } else {
@@ -69,6 +95,8 @@ export function ApiConfigFormModal({ open, initial, onClose, onSaved }: ApiConfi
         setCategory('')
         setBaseUrl('')
         setConfigText('{}')
+        setModelChoice('')
+        setCustomModel('')
         setSecret('')
       }
       setEnabled(true)
@@ -168,6 +196,29 @@ export function ApiConfigFormModal({ open, initial, onClose, onSaved }: ApiConfi
         </Field>
       </div>
 
+
+      {category.trim() === 'AI 模型' && (
+        <Field label="模型" hint="这个提供方自己用的模型，不影响其他提供方；列表里没有的选「自定义模型名」手填">
+          <select value={modelChoice} onChange={(event) => changeModel(event.target.value)}>
+            {modelOptionsFor(id).map((option) => (
+              <option key={option.id || 'default'} value={option.id}>
+                {option.label}
+              </option>
+            ))}
+            <option value={CUSTOM_MODEL}>自定义模型名…</option>
+          </select>
+          {modelChoice === CUSTOM_MODEL && (
+            <input
+              type="text"
+              className="api-form__custom-model"
+              value={customModel}
+              placeholder="例如 gpt-4.1、qwen-plus"
+              onChange={(event) => changeCustomModel(event.target.value)}
+            />
+          )}
+        </Field>
+      )}
+
       <Field label="配置项（JSON）" hint="非敏感参数，例如 region、targetWidth">
         <textarea rows={6} value={configText} onChange={(event) => setConfigText(event.target.value)} />
       </Field>
@@ -192,4 +243,15 @@ export function ApiConfigFormModal({ open, initial, onClose, onSaved }: ApiConfi
       {error && <p className="api-form__error">{error}</p>}
     </Modal>
   )
+}
+
+/** 把 defaultModel 写进配置 JSON 文本；文本不是合法 JSON 时原样返回 */
+function mergeDefaultModel(configText: string, model: string): string {
+  try {
+    const parsed = JSON.parse(configText || '{}') as unknown
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return configText
+    return JSON.stringify({ ...(parsed as Record<string, unknown>), defaultModel: model }, null, 2)
+  } catch {
+    return configText
+  }
 }

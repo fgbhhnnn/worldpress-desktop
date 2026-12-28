@@ -116,6 +116,7 @@ export function SettingsPage() {
                   <p className="api-item__meta">
                     {item.id}
                     {item.baseUrl ? ` · ${item.baseUrl}` : ''}
+                    {item.category === 'AI 模型' ? ` · 模型：${String(item.config.defaultModel || '平台默认')}` : ''}
                   </p>
                 </div>
                 <div className="api-item__actions">

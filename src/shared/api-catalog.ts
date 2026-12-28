@@ -58,7 +58,7 @@ export const API_PRESETS: ApiPreset[] = [
     category: 'AI 模型',
     baseUrl: 'https://api.openai.com/v1',
     secretLabel: 'API Key',
-    config: { defaultModel: 'gpt-4.1-mini' }
+    config: { defaultModel: 'gpt-4.1-mini', models: ['gpt-4.1-mini', 'gpt-4.1', 'gpt-4o', 'gpt-4o-mini', 'o4-mini'] }
   },
   {
     id: 'deepseek',
@@ -66,7 +66,7 @@ export const API_PRESETS: ApiPreset[] = [
     category: 'AI 模型',
     baseUrl: 'https://api.deepseek.com/v1',
     secretLabel: 'API Key',
-    config: { defaultModel: 'deepseek-chat' }
+    config: { defaultModel: 'deepseek-chat', models: ['deepseek-chat', 'deepseek-reasoner'] }
   },
   {
     id: 'ai-platform',
@@ -74,7 +74,7 @@ export const API_PRESETS: ApiPreset[] = [
     category: 'AI 模型',
     baseUrl: '',
     secretLabel: '平台签发（留空即可）',
-    config: { defaultModel: '', monthlyQuota: 0 }
+    config: { defaultModel: '', models: ['', 'gpt-4.1-mini', 'gpt-4.1', 'deepseek-chat'], monthlyQuota: 0 }
   }
 ]
 

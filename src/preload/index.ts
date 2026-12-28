@@ -95,6 +95,7 @@ const bridge: WorldpressBridge = {
     threads: () => invoke(IPC.aiThreadsList),
     messages: (threadId) => invoke(IPC.aiMessages, { threadId }),
     send: (threadId, text) => invoke(IPC.aiSend, { threadId, text }),
+    setProvider: (providerId) => invoke(IPC.aiSetProvider, { providerId }),
     deleteThread: (id) => invoke(IPC.aiThreadDelete, { id }),
     setModel: (model) => invoke(IPC.aiSetModel, { model })
   },

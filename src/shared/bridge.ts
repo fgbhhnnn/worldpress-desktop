@@ -137,6 +137,8 @@ export interface WorldpressBridge {
     /** 发一条消息，等 AI 答完返回整段会话消息 */
     send(threadId: string | null, text: string): Promise<{ thread: AiThread; messages: AiMessage[] }>
     deleteThread(id: string): Promise<void>
+    /** 切换当前使用的 AI 提供方（第三方配置的 id） */
+    setProvider(providerId: string): Promise<AiStatus>
     setModel(model: string): Promise<AiStatus>
   }
   account: {
