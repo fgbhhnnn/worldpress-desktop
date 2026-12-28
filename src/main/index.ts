@@ -9,6 +9,7 @@ import { app, BrowserWindow } from 'electron'
 import { initDatabase } from './services/db/database'
 import { seedDefaults } from './services/db/seed'
 import { registerIpcHandlers } from './ipc/register'
+import { stopAllPreviews } from './services/preview/runtime'
 import { registerTaskHandlers } from './services/tasks/handlers'
 import { taskQueue } from './services/tasks/task-queue'
 import { createMainWindow } from './window'
@@ -49,6 +50,8 @@ function bootstrap(): void {
 }
 
 app.whenReady().then(bootstrap)
+
+app.on('before-quit', () => stopAllPreviews())
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()

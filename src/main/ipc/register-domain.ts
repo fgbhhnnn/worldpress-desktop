@@ -121,6 +121,13 @@ export function registerDomainIpc(): void {
       payload: { siteId: payload.siteId, templateId: payload.templateId }
     })
   )
+  handle(IPC.templatesPreview, (payload: { templateId: string }) =>
+    taskQueue.create({
+      kind: 'template.preview',
+      title: '本地预览模板',
+      payload: { templateId: payload.templateId }
+    })
+  )
 
   // ---------- 修图模式 ----------
   handle(IPC.imagePresetsList, () => listImagePresets())

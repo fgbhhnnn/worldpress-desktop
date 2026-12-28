@@ -111,6 +111,8 @@ export interface WorldpressBridge {
     remove(id: string): Promise<void>
     /** 把模板应用到站点（创建任务，立即返回任务） */
     apply(siteId: string, templateId: string): Promise<TaskRecord>
+    /** 本地预览：本机跑起来看效果（创建任务，立即返回任务） */
+    preview(templateId: string): Promise<TaskRecord>
   }
   images: {
     presets(): Promise<ImagePreset[]>

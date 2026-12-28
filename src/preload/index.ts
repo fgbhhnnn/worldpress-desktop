@@ -73,7 +73,8 @@ const bridge: WorldpressBridge = {
     upload: (input) => invoke(IPC.templatesUpload, input),
     toggle: (id, enabled) => invoke(IPC.templatesToggle, { id, enabled }),
     remove: (id) => invoke(IPC.templatesRemove, { id }),
-    apply: (siteId, templateId) => invoke(IPC.templatesApply, { siteId, templateId })
+    apply: (siteId, templateId) => invoke(IPC.templatesApply, { siteId, templateId }),
+    preview: (templateId) => invoke(IPC.templatesPreview, { templateId })
   },
   images: {
     presets: () => invoke(IPC.imagePresetsList),

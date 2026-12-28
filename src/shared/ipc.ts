@@ -57,6 +57,8 @@ export const IPC = {
   templatesRemove: 'templates:remove',
   templatesToggle: 'templates:toggle',
   templatesApply: 'templates:apply',
+  /** 本地预览：本机装一套 WordPress 跑起来，返回任务 */
+  templatesPreview: 'templates:preview',
 
   /** 模式：修图（白底图） */
   imagePresetsList: 'image-presets:list',

@@ -1,0 +1,240 @@
+/**
+ * 本地预览运行时：给每套模板在本机跑一个 WordPress（PHP 内置服务器 + SQLite）。
+ * 运行时（PHP 二进制 + WordPress 源码）第一次预览时下载到 userData/preview-runtime，
+ * 之后所有预览共用；每套模板一个独立目录 preview-sites/<templateId>（自己的数据库和 wp-content）。
+ * 端口固定从 8291 起按模板分配，重启后同一模板还是同一个地址。
+ */
+import { spawn, type ChildProcess } from 'node:child_process'
+import { createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { arch, platform } from 'node:os'
+import { join } from 'node:path'
+import { Readable } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
+import { app, shell } from 'electron'
+import AdmZip from 'adm-zip'
+
+/** WordPress 版本（预览用，跟服务器安装版本无关） */
+const WP_VERSION = '6.9'
+/** 静态 PHP 版本（static-php-cli 官方预编译包，带 sqlite3 / pdo_sqlite / curl / gd / mbstring / zip） */
+const PHP_VERSION = '8.4.8'
+
+/** 每个模板的预览进程 */
+interface PreviewProc {
+  templateId: string
+  port: number
+  child: ChildProcess
+}
+
+const processes = new Map<string, PreviewProc>()
+
+/** 运行时根目录 */
+function runtimeDir(): string {
+  const dir = join(app.getPath('userData'), 'preview-runtime')
+  mkdirSync(dir, { recursive: true })
+  return dir
+}
+
+/** 预览站点根目录 */
+export function previewSitesDir(): string {
+  const dir = join(app.getPath('userData'), 'preview-sites')
+  mkdirSync(dir, { recursive: true })
+  return dir
+}
+
+/** 某套模板的预览目录 */
+export function previewSiteDir(templateId: string): string {
+  return join(previewSitesDir(), templateId)
+}
+
+/** 当前平台对应的静态 PHP 包名；没有对应包就返回 null */
+function phpAsset(): string | null {
+  const os = platform()
+  const cpu = arch()
+  const osName = os === 'win32' ? 'windows' : os === 'darwin' ? 'macos' : os === 'linux' ? 'linux' : ''
+  const cpuName = cpu === 'arm64' ? 'aarch64' : cpu === 'x64' ? 'x86_64' : ''
+  if (!osName || !cpuName) return null
+  return `php-${PHP_VERSION}-cli-${osName}-${cpuName}.tar.gz`
+}
+
+/** PHP 可执行文件路径 */
+function phpBin(): string {
+  return join(runtimeDir(), 'php', platform() === 'win32' ? 'php.exe' : 'php')
+}
+
+/** 带进度的下载 */
+async function download(url: string, dest: string, onProgress: (text: string) => void): Promise<void> {
+  const res = await fetch(url, { signal: AbortSignal.timeout(10 * 60_000) })
+  if (!res.ok || !res.body) throw new Error(`下载失败 HTTP ${res.status}：${url}`)
+  const total = Number(res.headers.get('content-length') ?? 0)
+  let received = 0
+  const file = createWriteStream(dest)
+  for await (const chunk of res.body as AsyncIterable<Uint8Array>) {
+    file.write(chunk)
+    received += chunk.byteLength
+    if (total > 0) onProgress(`${Math.round((received / total) * 100)}%`)
+  }
+  await new Promise((resolve) => file.end(resolve))
+}
+
+/** 解压 tar.gz（系统自带 tar，Windows 10 以上也有） */
+async function extractTarGz(archive: string, dest: string): Promise<void> {
+  mkdirSync(dest, { recursive: true })
+  await new Promise<void>((resolve, reject) => {
+    const child = spawn('tar', ['-xzf', archive, '-C', dest])
+    child.on('error', reject)
+    child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`解压失败，退出码 ${code}`))))
+  })
+}
+
+/** 确保运行时就绪：PHP + WordPress 源码 + SQLite 插件，缺哪个补哪个 */
+export async function ensureRuntime(onProgress: (text: string) => void): Promise<void> {
+  const dir = runtimeDir()
+  if (!existsSync(phpBin())) {
+    const asset = phpAsset()
+    if (!asset) throw new Error(`本地预览暂不支持这个系统（${platform()} ${arch()}）`)
+    onProgress('下载 PHP 运行时（约 8MB，只需一次）')
+    const archive = join(dir, asset)
+    await download(`https://dl.static-php.dev/static-php-cli/common/${asset}`, archive, (pct) => onProgress(`下载 PHP ${pct}`))
+    await extractTarGz(archive, join(dir, 'php'))
+  }
+  const wpSrc = join(dir, 'wordpress')
+  if (!existsSync(join(wpSrc, 'wp-includes', 'version.php'))) {
+    onProgress('下载 WordPress（约 41MB，只需一次）')
+    const archive = join(dir, 'wordpress.tar.gz')
+    await download(`https://wordpress.org/wordpress-${WP_VERSION}.tar.gz`, archive, (pct) => onProgress(`下载 WordPress ${pct}`))
+    await extractTarGz(archive, dir)
+  }
+  const pluginZip = join(dir, 'sqlite.zip')
+  if (!existsSync(pluginZip)) {
+    onProgress('下载 SQLite 数据库插件')
+    await download('https://downloads.wordpress.org/plugin/sqlite-database-integration.latest-stable.zip', pluginZip, () => {})
+  }
+}
+
+/** 由模板 id 得出固定端口（8291–8499），同一模板每次都是同一个端口 */
+export function portFor(templateId: string): number {
+  let hash = 0
+  for (const char of templateId) hash = (hash * 33 + char.charCodeAt(0)) % 209
+  return 8291 + hash
+}
+
+/** 预览站点的 wp-config.php（SQLite，不需要 MySQL） */
+function wpConfig(port: number): string {
+  const salt = 'worldpress-local-preview'
+  return `<?php
+define('DB_NAME', 'wp');
+define('DB_USER', 'wp');
+define('DB_PASSWORD', 'wp');
+define('DB_HOST', 'localhost');
+define('DB_CHARSET', 'utf8');
+define('DB_COLLATE', '');
+define('DB_ENGINE', 'sqlite');
+define('AUTH_KEY', '${salt}');
+define('SECURE_AUTH_KEY', '${salt}');
+define('LOGGED_IN_KEY', '${salt}');
+define('NONCE_KEY', '${salt}');
+define('AUTH_SALT', '${salt}');
+define('SECURE_AUTH_SALT', '${salt}');
+define('LOGGED_IN_SALT', '${salt}');
+define('NONCE_SALT', '${salt}');
+\$table_prefix = 'wp_';
+define('WP_DEBUG', false);
+define('WP_ENVIRONMENT_TYPE', 'local');
+if (!defined('ABSPATH')) define('ABSPATH', __DIR__ . '/');
+require_once ABSPATH . 'wp-settings.php';
+`
+}
+
+/** 复制目录（用 tar，Windows 也可用；排除缓存目录） */
+async function copyDir(from: string, to: string): Promise<void> {
+  mkdirSync(to, { recursive: true })
+  await new Promise<void>((resolve, reject) => {
+    const child = spawn('tar', ['-cf', '-', '-C', from, '.'])
+    const extract = spawn('tar', ['-xf', '-', '-C', to])
+    child.stdout.pipe(extract.stdin)
+    child.on('error', reject)
+    extract.on('error', reject)
+    extract.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`复制站点目录失败，退出码 ${code}`))))
+  })
+}
+
+/** 准备某套模板的预览站点目录（已存在则直接复用，改动都留着） */
+export async function prepareSite(templateId: string, port: number): Promise<string> {
+  const dir = previewSiteDir(templateId)
+  if (existsSync(join(dir, 'wp-config.php'))) return dir
+  await copyDir(join(runtimeDir(), 'wordpress'), dir)
+  // SQLite 插件 + db.php drop-in
+  const zip = new AdmZip(join(runtimeDir(), 'sqlite.zip'))
+  zip.extractAllTo(join(dir, 'wp-content', 'plugins'), true)
+  const dropin = readFileSync(join(dir, 'wp-content', 'plugins', 'sqlite-database-integration', 'db.copy'), 'utf8')
+  writeFileSync(join(dir, 'wp-content', 'db.php'), dropin)
+  writeFileSync(join(dir, 'wp-config.php'), wpConfig(port))
+  return dir
+}
+
+/** 用 PHP 跑一条 wp-cli 命令（装主题、建页面都走这里） */
+export async function runWpCli(siteDir: string, args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
+  const phar = join(runtimeDir(), 'wp-cli.phar')
+  if (!existsSync(phar)) {
+    const res = await fetch('https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar')
+    if (!res.ok || !res.body) throw new Error('下载 wp-cli 失败')
+    await pipeline(Readable.fromWeb(res.body as import('node:stream/web').ReadableStream), createWriteStream(phar))
+  }
+  return new Promise((resolve) => {
+    const child = spawn(phpBin(), [phar, `--path=${siteDir}`, ...args], { cwd: siteDir })
+    let stdout = ''
+    let stderr = ''
+    child.stdout.on('data', (chunk: Buffer) => { stdout += chunk.toString() })
+    child.stderr.on('data', (chunk: Buffer) => { stderr += chunk.toString() })
+    child.on('exit', (code) => resolve({ code: code ?? 1, stdout, stderr }))
+    child.on('error', (error) => resolve({ code: 1, stdout, stderr: error.message }))
+  })
+}
+
+/** 启动（或复用）某套模板的预览服务器，返回访问地址 */
+export async function startPreviewServer(templateId: string): Promise<{ port: number; url: string }> {
+  const existing = processes.get(templateId)
+  if (existing && existing.child.exitCode === null) {
+    return { port: existing.port, url: `http://127.0.0.1:${existing.port}` }
+  }
+  const port = portFor(templateId)
+  const dir = previewSiteDir(templateId)
+  const child = spawn(phpBin(), ['-S', `127.0.0.1:${port}`, '-t', dir], { cwd: dir })
+  child.on('exit', () => {
+    if (processes.get(templateId)?.child === child) processes.delete(templateId)
+  })
+  processes.set(templateId, { templateId, port, child })
+  // 给内置服务器一点启动时间
+  await new Promise((resolve) => setTimeout(resolve, 600))
+  return { port, url: `http://127.0.0.1:${port}` }
+}
+
+/** 停掉某套模板的预览 */
+export function stopPreviewServer(templateId: string): void {
+  const existing = processes.get(templateId)
+  if (!existing) return
+  existing.child.kill()
+  processes.delete(templateId)
+}
+
+/** 应用退出时停掉全部预览 */
+export function stopAllPreviews(): void {
+  for (const proc of processes.values()) proc.child.kill()
+  processes.clear()
+}
+
+/** 删掉某套模板的本地预览站点（改动会丢，下次重新装） */
+export function removePreviewSite(templateId: string): void {
+  stopPreviewServer(templateId)
+  rmSync(previewSiteDir(templateId), { recursive: true, force: true })
+}
+
+/** 用系统浏览器打开预览地址 */
+export async function openPreview(url: string): Promise<void> {
+  await shell.openExternal(url)
+}
+
+/** 预览站点是否已经装好 */
+export function previewInstalled(templateId: string): boolean {
+  return existsSync(join(previewSiteDir(templateId), 'wp-content', 'database', '.ht.sqlite'))
+}

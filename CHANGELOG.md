@@ -85,5 +85,13 @@
 - [AI] 新增 ai:event 事件通道：delta / tool-start / tool-done / done，只回给发起对话的窗口
 - [AI] AI 助手页面边收边显示正文，工具执行中单独提示，整轮结束用落库结果替换
 
+## [0.1.3] - 2026-12-28 · AI 可操作用户电脑（默认关闭）
+
+### 新增
+- [AI] 本地工具 4 个：list_local_dir / read_local_file / write_local_file / run_local_command（src/main/services/ai/local-tools.ts）
+- [AI] 路径沙箱：只允许用户主目录内，拒绝 .. 与符号链接逃逸；写文件与执行命令弹窗确认，读操作直接执行
+- [设置] 新增「本地电脑工具」开关（settings `ai.localTools`，默认关）；关闭时这组工具不出现在 AI 的工具列表里
+- [工程] tests/local-tools.test.ts 覆盖路径沙箱判定
+
 ### 文档
 - [截图] 新增 docs/screenshots 共 14 张页面截图（首页、站点、站点详情/内容/商品、模板库、模式中心、批量、AI 助手、运维、任务中心、账号、设置、新建站点弹窗）

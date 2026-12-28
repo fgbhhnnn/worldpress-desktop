@@ -75,6 +75,11 @@ export function TemplatesPage({ navigate }: TemplatesPageProps) {
     setApplying(tpl)
   }
 
+  /** 本地预览：本机跑一套 WordPress，进度看任务中心，装好后自动打开浏览器 */
+  const preview = async (tpl: SiteTemplate): Promise<void> => {
+    await createTask('template.preview', `本地预览「${tpl.name}」`, { templateId: tpl.id })
+  }
+
   const confirmApply = async (): Promise<void> => {
     if (!applying || !siteId) return
     const target = sites.find((site) => site.id === siteId)
@@ -89,7 +94,7 @@ export function TemplatesPage({ navigate }: TemplatesPageProps) {
     <div className="templates-page">
       <PageHeader
         title="模板库"
-        description="WordPress 站点模板：主题 + 插件 + 示例页面。选一个套到站点上；后台上传的模板也能在这里被选。"
+        description="WordPress 站点模板：主题 + 插件 + 示例页面。可以先在本机预览（不用服务器），满意了再套到站点上。"
         actions={
           <Button icon="plus" onClick={() => setUploadOpen(true)}>
             上传模板
@@ -123,6 +128,9 @@ export function TemplatesPage({ navigate }: TemplatesPageProps) {
                 <div className="template-card__footer">
                   <Badge tone={tpl.source === 'builtin' ? 'info' : 'success'}>{SOURCE_LABEL[tpl.source]}</Badge>
                   <div className="template-card__actions">
+                    <Button size="sm" variant="ghost" disabled={!tpl.enabled} onClick={() => void preview(tpl)}>
+                      本地预览
+                    </Button>
                     <Button size="sm" disabled={!tpl.enabled} onClick={() => openApply(tpl)}>
                       套用到站点
                     </Button>
