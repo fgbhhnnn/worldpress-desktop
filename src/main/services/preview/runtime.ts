@@ -6,7 +6,7 @@
  */
 import { spawn, type ChildProcess } from 'node:child_process'
 import { Transform } from 'node:stream'
-import { createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { arch, platform } from 'node:os'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
@@ -239,6 +239,27 @@ export function stopPreviewServer(templateId: string): void {
   if (!existing) return
   existing.child.kill()
   processes.delete(templateId)
+}
+
+/** 某个模板的预览服务器是否在跑 */
+export function isPreviewRunning(templateId: string): boolean {
+  const proc = processes.get(templateId)
+  return Boolean(proc && proc.child.exitCode === null)
+}
+
+/** 应用启动时把已经装好的预览站点拉起来（重启后不用重新点预览也能访问） */
+export async function resumeInstalledPreviews(): Promise<void> {
+  const dir = previewSitesDir()
+  if (!existsSync(dir)) return
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.isDirectory() && previewInstalled(entry.name)) {
+      try {
+        await startPreviewServer(entry.name)
+      } catch {
+        // 单个站点起不来不影响应用启动
+      }
+    }
+  }
 }
 
 /** 应用退出时停掉全部预览 */

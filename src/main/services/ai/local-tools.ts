@@ -6,12 +6,13 @@
  * - 读操作直接执行；写文件和跑命令要用户在弹窗里点确认，拒绝就返回失败。
  */
 import { execFile } from 'node:child_process'
-import { lstatSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 import { promisify } from 'node:util'
 import { dialog } from 'electron'
 import { getSetting } from '../db/repositories/settings.repo'
+import { isPreviewRunning, portFor, previewInstalled, previewSitesDir } from '../preview/runtime'
 import type { AiTool } from './tools'
 
 const execFileAsync = promisify(execFile)
@@ -63,6 +64,60 @@ async function confirmAction(title: string, detail: string): Promise<void> {
     cancelId: 1
   })
   if (choice.response !== 0) throw new Error('你拒绝了这次操作')
+}
+
+/** 按平台选 shell：Windows 用 cmd.exe，macOS/Linux 用 bash（没有 bash 就退回 /bin/sh） */
+function shellCommand(command: string): { file: string; args: string[] } {
+  if (process.platform === 'win32') {
+    return { file: process.env.ComSpec || 'cmd.exe', args: ['/d', '/s', '/c', command] }
+  }
+  const bash = existsSync('/bin/bash') ? '/bin/bash' : '/bin/sh'
+  return { file: bash, args: ['-lc', command] }
+}
+
+/** 跑一条命令；非零退出不抛错，把退出码和 stderr 原样返回给模型，方便它自己改写法 */
+async function runShell(
+  command: string,
+  cwd: string
+): Promise<{ ok: boolean; exitCode: number; stdout: string; stderr: string }> {
+  const { file, args } = shellCommand(command)
+  try {
+    const { stdout, stderr } = await execFileAsync(file, args, {
+      cwd,
+      timeout: COMMAND_TIMEOUT_MS,
+      maxBuffer: 2 * 1024 * 1024
+    })
+    return {
+      ok: true,
+      exitCode: 0,
+      stdout: String(stdout).slice(0, MAX_OUTPUT_CHARS),
+      stderr: String(stderr).slice(0, MAX_OUTPUT_CHARS)
+    }
+  } catch (error) {
+    const err = error as { code?: number | string; stdout?: string; stderr?: string; message?: string }
+    return {
+      ok: false,
+      exitCode: typeof err.code === 'number' ? err.code : 1,
+      stdout: String(err.stdout ?? '').slice(0, MAX_OUTPUT_CHARS),
+      stderr: (String(err.stderr ?? '') || err.message || '').slice(0, MAX_OUTPUT_CHARS)
+    }
+  }
+}
+
+/** 列出本机预览站点（给 AI 看状态，不用跑命令） */
+function listPreviews(): Array<{ templateId: string; url: string; running: boolean }> {
+  const dir = previewSitesDir()
+  if (!existsSync(dir)) return []
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && previewInstalled(entry.name))
+    .map((entry) => {
+      const port = portFor(entry.name)
+      return {
+        templateId: entry.name,
+        url: `http://127.0.0.1:${port}`,
+        running: isPreviewRunning(entry.name)
+      }
+    })
 }
 
 /** 本地工具列表（开关关闭时不注册） */
@@ -119,7 +174,10 @@ export function localTools(): AiTool[] {
     },
     {
       name: 'run_local_command',
-      description: '在用户电脑上执行一条 shell 命令（需用户确认，60 秒超时，不能提权）',
+      description:
+        '在用户电脑上执行一条 shell 命令（需用户确认，60 秒超时，不能提权）。' +
+        'Windows 上用 cmd.exe 语法（dir、findstr、type 等），macOS/Linux 上用 bash 语法（ls、grep、cat 等）。' +
+        '检查本地预览站点是否可访问不用跑命令，用 list_local_previews。',
       parameters: {
         type: 'object',
         properties: {
@@ -134,16 +192,14 @@ export function localTools(): AiTool[] {
         if (command.length > 2000) throw new Error('命令太长')
         const cwd = args.cwd ? safePath(String(args.cwd)) : homedir()
         await confirmAction('AI 想在你的电脑上执行命令', `目录：${cwd}\n\n${command}`)
-        const { stdout, stderr } = await execFileAsync('bash', ['-lc', command], {
-          cwd,
-          timeout: COMMAND_TIMEOUT_MS,
-          maxBuffer: 2 * 1024 * 1024
-        })
-        return {
-          stdout: String(stdout).slice(0, MAX_OUTPUT_CHARS),
-          stderr: String(stderr).slice(0, MAX_OUTPUT_CHARS)
-        }
+        return runShell(command, cwd)
       }
+    },
+    {
+      name: 'list_local_previews',
+      description: '列出本机已装好的模板预览站点、访问地址和是否正在运行（不用跑命令去 curl）',
+      parameters: { type: 'object', properties: {} },
+      run: async () => listPreviews()
     }
   ]
 }

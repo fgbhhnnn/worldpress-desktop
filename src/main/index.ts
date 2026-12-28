@@ -9,7 +9,7 @@ import { app, BrowserWindow } from 'electron'
 import { initDatabase } from './services/db/database'
 import { seedDefaults } from './services/db/seed'
 import { registerIpcHandlers } from './ipc/register'
-import { stopAllPreviews } from './services/preview/runtime'
+import { resumeInstalledPreviews, stopAllPreviews } from './services/preview/runtime'
 import { registerTaskHandlers } from './services/tasks/handlers'
 import { taskQueue } from './services/tasks/task-queue'
 import { createMainWindow } from './window'
@@ -43,6 +43,9 @@ function bootstrap(): void {
   taskQueue.resume()
 
   createMainWindow()
+
+  // 已经装好的本地预览站点，开机就拉起来（端口固定，重启后地址不变）
+  void resumeInstalledPreviews()
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createMainWindow()

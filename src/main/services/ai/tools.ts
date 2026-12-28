@@ -248,6 +248,10 @@ function summarize(name: string, result: unknown): string {
   if (name === 'list_local_dir') return Array.isArray(result) ? `目录里 ${result.length} 项` : '已列出目录'
   if (name === 'read_local_file') return `已读取 ${(result as { path?: string }).path ?? '文件'}`
   if (name === 'write_local_file') return `已写入 ${(result as { path?: string }).path ?? '文件'}`
-  if (name === 'run_local_command') return '命令已执行'
+  if (name === 'run_local_command') {
+    const r = result as { ok?: boolean; exitCode?: number }
+    return r?.ok ? '命令已执行' : `命令失败（退出码 ${r?.exitCode ?? 1}）`
+  }
+  if (name === 'list_local_previews') return Array.isArray(result) ? `本机 ${result.length} 个预览站点` : '已查预览站点'
   return '已完成'
 }
