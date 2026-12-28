@@ -230,7 +230,7 @@ export function AiAssistantPage({ navigate }: AiAssistantPageProps) {
                 ))}
                 {codex?.installed && (
                   <option value="codex-cli">
-                    Codex CLI（本机）{codex.loggedIn ? '' : '· 未登录'}
+                    Codex CLI（本机）{codex.ready ? '' : '· 未就绪'}
                   </option>
                 )}
               </select>
@@ -285,7 +285,7 @@ export function AiAssistantPage({ navigate }: AiAssistantPageProps) {
             <textarea
               rows={2}
               value={text}
-              disabled={status?.providerId === 'codex-cli' && !codex?.loggedIn}
+              disabled={status?.providerId === 'codex-cli' && !codex?.ready}
               onChange={(event) => setText(event.target.value)}
               placeholder="说一句话，比如：给演示站点写一篇草稿…"
               onKeyDown={(event) => {

@@ -113,7 +113,8 @@ const bridge: WorldpressBridge = {
     loginCancel: () => invoke(IPC.codexLoginCancel),
     loginApiKey: (apiKey) => invoke(IPC.codexLoginApiKey, { apiKey }),
     logout: () => invoke(IPC.codexLogout),
-    setCwd: (cwd) => invoke(IPC.codexSetCwd, { cwd })
+    setCwd: (cwd) => invoke(IPC.codexSetCwd, { cwd }),
+    setBackend: (backend) => invoke(IPC.codexSetBackend, { backend })
   },
   account: {
     overview: () => invoke(IPC.accountOverview),

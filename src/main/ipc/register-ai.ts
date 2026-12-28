@@ -12,6 +12,7 @@ import {
   installCodexFromLocalFile,
   loginCodexWithApiKey,
   logoutCodex,
+  setCodexBackend,
   setCodexCwd,
   startCodexLogin
 } from '../services/ai/codex.service'
@@ -62,6 +63,7 @@ export function registerAiIpc(): void {
   handle(IPC.codexLoginApiKey, (payload: { apiKey: string }) => loginCodexWithApiKey(payload.apiKey))
   handle(IPC.codexLogout, () => logoutCodex())
   handle(IPC.codexSetCwd, (payload: { cwd: string }) => setCodexCwd(payload.cwd))
+  handle(IPC.codexSetBackend, (payload: { backend: 'openai' | 'app-ai' }) => setCodexBackend(payload.backend))
 
   handle(IPC.accountOverview, () => getAccountOverview())
   handle(IPC.accountSetPlan, (payload: { planId: string }) => setAccountPlan(payload.planId))

@@ -162,6 +162,8 @@ export interface WorldpressBridge {
     logout(): Promise<CodexStatus>
     /** 改 Codex 工作目录 */
     setCwd(cwd: string): Promise<CodexStatus>
+    /** 切换模型来源：openai（ChatGPT 账号 / OpenAI Key）或 app-ai（应用里的 AI 提供方） */
+    setBackend(backend: 'openai' | 'app-ai'): Promise<CodexStatus>
   }
   account: {
     overview(): Promise<AccountOverview>

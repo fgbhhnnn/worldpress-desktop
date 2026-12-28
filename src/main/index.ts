@@ -10,6 +10,7 @@ import { initDatabase } from './services/db/database'
 import { seedDefaults } from './services/db/seed'
 import { registerIpcHandlers } from './ipc/register'
 import { resumeInstalledPreviews, stopAllPreviews } from './services/preview/runtime'
+import { stopCodexBridge } from './services/ai/codex.service'
 import { registerTaskHandlers } from './services/tasks/handlers'
 import { taskQueue } from './services/tasks/task-queue'
 import { createMainWindow } from './window'
@@ -54,7 +55,10 @@ function bootstrap(): void {
 
 app.whenReady().then(bootstrap)
 
-app.on('before-quit', () => stopAllPreviews())
+app.on('before-quit', () => {
+  stopAllPreviews()
+  stopCodexBridge()
+})
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()

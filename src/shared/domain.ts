@@ -283,6 +283,14 @@ export interface CodexStatus {
   cwd: string
   /** 当前 AI 提供方是不是 Codex CLI */
   selected: boolean
+  /** 模型来源：openai = ChatGPT 账号 / OpenAI Key；app-ai = 应用里配置的 AI 提供方（走本机适配器） */
+  backend: 'openai' | 'app-ai'
+  /** app-ai 模式：应用里是否已有可用的 AI 提供方 */
+  appAiAvailable: boolean
+  /** app-ai 模式：当前提供方和模型（展示用） */
+  appAiLabel: string
+  /** 能不能直接用了（已装 + 当前后端可用） */
+  ready: boolean
 }
 
 /** AI 是否已配置 + 额度 */

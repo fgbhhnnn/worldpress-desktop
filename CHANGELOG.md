@@ -122,6 +122,9 @@
 - [AI] Codex 只能读写设置里的「工作目录」（默认 userData/codex-workspace），sandbox 用 workspace-write，approval_policy=never（非交互环境不能弹审批）
 - [工程] 任务新增 tasks:get 通道（按 id 查单个任务进度）
 - [新增] Codex CLI 卡片新增「从本地安装包安装」：选 GitHub Releases 下好的 zip / tar.gz / Windows 的 codex.exe 离线装（没外网/连不上 GitHub 时用）；安装包格式校验，只支持上述三种
+- [新增] Codex CLI 可直接用应用里的 AI（「模型来源」切到「应用里的 AI」）：桌面端起一个只监听 127.0.0.1 的适配器，把 Codex 的 Responses API 转成 chat/completions 发给应用配置的提供方（平台网关 / DeepSeek / OpenAI 兼容接口），config.toml 指向本地适配器（wire_api = "responses"；0.180 已停用 chat），密钥走环境变量 WORLDPRESS_AI_KEY 不进 config.toml
+- [新增] 适配器 src/main/services/ai/codex-bridge.ts：文本流式 + function 工具调用（exec_command / write_stdin 等）回传，namespace 工具与 web_search 忽略；tests/codex-bridge.test.ts 单测 4 条，tests/codex-e2e.test.ts 用真实 codex 0.180 二进制联调（设 WORLDPRESS_CODEX_BIN 才跑，默认跳过）
+- [修复] AI 助手选 Codex CLI 时状态和提示改按「模型来源」说明（没装 / 没登录 / 应用 AI 未配置）
 
 ### 文档
 - [截图] 新增 docs/screenshots 共 14 张页面截图（首页、站点、站点详情/内容/商品、模板库、模式中心、批量、AI 助手、运维、任务中心、账号、设置、新建站点弹窗）

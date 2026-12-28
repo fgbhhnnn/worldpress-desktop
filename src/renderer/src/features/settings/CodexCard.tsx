@@ -110,6 +110,16 @@ export function CodexCard() {
     }
   }
 
+  /** 切换模型来源 */
+  const switchBackend = async (backend: 'openai' | 'app-ai'): Promise<void> => {
+    setError(null)
+    try {
+      setStatus(await window.worldpress.codex.setBackend(backend))
+    } catch (err) {
+      setError(toErrorMessage(err))
+    }
+  }
+
   const useCodex = async (): Promise<void> => {
     setError(null)
     try {
@@ -123,11 +133,11 @@ export function CodexCard() {
   return (
     <Card
       title="Codex CLI（本机）"
-      subtitle="OpenAI 官方 Codex 命令行，下载到本机跑。用 ChatGPT 账号或 OpenAI API Key 登录，不走平台额度。"
+      subtitle="OpenAI 官方 Codex 命令行，下载到本机跑。模型可以用应用里配好的 AI 提供方（平台网关 / DeepSeek / OpenAI 兼容接口），也可以用 ChatGPT 账号登录。"
       actions={
         status?.selected ? (
           <Badge tone="success">当前使用中</Badge>
-        ) : status?.installed && status.loggedIn ? (
+        ) : status?.ready ? (
           <Button size="sm" onClick={() => void useCodex()}>
             用 Codex 当 AI
           </Button>
@@ -161,7 +171,33 @@ export function CodexCard() {
               </dd>
             </div>
           )}
-          {status.installed && (
+          <div className="about-list__row">
+            <dt>模型来源</dt>
+            <dd>
+              {status.backend === 'app-ai' ? (
+                <>
+                  应用里的 AI：{status.appAiAvailable ? status.appAiLabel : '还没配置'}
+                  <Button size="sm" variant="ghost" onClick={() => void switchBackend('openai')}>
+                    改回 ChatGPT 账号
+                  </Button>
+                </>
+              ) : (
+                <>
+                  ChatGPT 账号 / OpenAI Key
+                  <Button size="sm" variant="ghost" onClick={() => void switchBackend('app-ai')}>
+                    用应用里的 AI（平台网关 / DeepSeek 等）
+                  </Button>
+                </>
+              )}
+            </dd>
+          </div>
+          {status.backend === 'app-ai' && !status.appAiAvailable && (
+            <div className="about-list__row">
+              <dt>提示</dt>
+              <dd className="settings__error">上面「第三方 API 配置」里还没有可用的 AI 提供方，先加一个</dd>
+            </div>
+          )}
+          {status.backend === 'openai' && status.installed && (
             <div className="about-list__row">
               <dt>登录</dt>
               <dd>
@@ -182,7 +218,7 @@ export function CodexCard() {
               </dd>
             </div>
           )}
-          {status.loginPending && (
+          {status.backend === 'openai' && status.loginPending && (
             <div className="about-list__row">
               <dt>验证码</dt>
               <dd>
@@ -199,13 +235,13 @@ export function CodexCard() {
               </dd>
             </div>
           )}
-          {status.loginError && (
+          {status.backend === 'openai' && status.loginError && (
             <div className="about-list__row">
               <dt>登录失败</dt>
               <dd className="settings__error">{status.loginError}</dd>
             </div>
           )}
-          {status.installed && !status.loggedIn && !status.loginPending && (
+          {status.backend === 'openai' && status.installed && !status.loggedIn && !status.loginPending && (
             <div className="about-list__row">
               <dt>API Key</dt>
               <dd>

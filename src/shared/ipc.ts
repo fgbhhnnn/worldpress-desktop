@@ -101,6 +101,7 @@ export const IPC = {
   codexLoginApiKey: 'codex:login-api-key',
   codexLogout: 'codex:logout',
   codexSetCwd: 'codex:set-cwd',
+  codexSetBackend: 'codex:set-backend',
 
   /** 账号 / 额度 */
   accountOverview: 'account:overview',

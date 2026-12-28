@@ -6,13 +6,15 @@
  *   提示词走 stdin（避免 Windows 命令行长度和引号问题），JSONL 事件边跑边解析。
  */
 import { spawn, type ChildProcess } from 'node:child_process'
-import { existsSync, mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { shell, app } from 'electron'
 import type { AiToolCallInfo, CodexStatus } from '@shared/types'
 import { getSetting, setSetting } from '../db/repositories/settings.repo'
 import type { TaskContext } from '../tasks/task-queue'
-import { codexBin, codexEnv, codexInstalled, ensureCodex, installCodexFromFile } from './codex-runtime'
+import { codexBin, codexEnv, codexHomeDir, codexInstalled, ensureCodex, installCodexFromFile } from './codex-runtime'
+import { resolveGateway } from './gateway'
+import { startCodexBridge, type CodexBridge } from './codex-bridge'
 
 /** 设备码登录的进行中状态 */
 interface PendingLogin {
@@ -70,6 +72,90 @@ export function setCodexCwd(cwd: string): CodexStatus {
   return getCodexStatusSync()
 }
 
+/** 后端模式：'openai' = 用 ChatGPT 账号 / OpenAI Key；'app-ai' = 用应用里配置的 AI 提供方（走本地适配器） */
+export type CodexBackend = 'openai' | 'app-ai'
+
+/** 当前后端模式 */
+export function codexBackend(): CodexBackend {
+  return (getSetting('ai.codex.backend') ?? 'openai') === 'app-ai' ? 'app-ai' : 'openai'
+}
+
+/** 本地适配器（app-ai 模式才启动，整个应用生命周期复用一个） */
+let bridge: CodexBridge | null = null
+
+/** 确保适配器已启动；返回适配器 */
+async function ensureBridge(): Promise<CodexBridge> {
+  if (bridge) return bridge
+  bridge = await startCodexBridge({
+    // 每次请求都现取：用户在「第三方 API 配置」里改了提供方/模型，下一次请求立即生效
+    getUpstream: () => {
+      const cfg = resolveGateway()
+      return cfg ? { baseUrl: cfg.baseUrl, apiKey: cfg.apiKey, model: cfg.model } : null
+    }
+  })
+  return bridge
+}
+
+/** 关掉适配器（应用退出时调） */
+export function stopCodexBridge(): void {
+  if (bridge) {
+    void bridge.close()
+    bridge = null
+  }
+}
+
+/**
+ * 写/删 CODEX_HOME/config.toml：
+ * - app-ai：指向本机适配器（wire_api 必须是 responses，0.180 已不支持 chat）
+ * - openai：删掉 config.toml，用 codex 默认的 OpenAI 提供方
+ */
+async function syncCodexConfig(): Promise<void> {
+  const configPath = join(codexHomeDir(), 'config.toml')
+  if (codexBackend() !== 'app-ai') {
+    rmSync(configPath, { force: true })
+    return
+  }
+  const cfg = resolveGateway()
+  if (!cfg) throw new Error('应用里还没有可用的 AI 提供方：到「设置 → 第三方 API 配置」加一个 AI 模型提供方（平台网关 / OpenAI / DeepSeek 等）')
+  const local = await ensureBridge()
+  const lines = [
+    `model = ${JSON.stringify(cfg.model)}`,
+    'model_provider = "worldpress"',
+    '',
+    '[model_providers.worldpress]',
+    'name = "WorldPress AI"',
+    `base_url = ${JSON.stringify(local.baseUrl)}`,
+    'env_key = "WORLDPRESS_AI_KEY"',
+    'wire_api = "responses"',
+    ''
+  ]
+  writeFileSync(configPath, lines.join('\n'), 'utf8')
+}
+
+/** 切换后端模式（app-ai 需要已有可用的 AI 提供方） */
+export async function setCodexBackend(backend: CodexBackend): Promise<CodexStatus> {
+  if (backend === 'app-ai') {
+    setSetting('ai.codex.backend', 'app-ai')
+    try {
+      await syncCodexConfig()
+    } catch (error) {
+      // 写配置失败就切回 openai，避免卡在半配置状态
+      setSetting('ai.codex.backend', 'openai')
+      throw error
+    }
+  } else {
+    setSetting('ai.codex.backend', 'openai')
+    await syncCodexConfig()
+  }
+  return getCodexStatus()
+}
+
+/** 应用里的 AI 提供方信息（给状态展示用） */
+function appAiInfo(): { available: boolean; label: string } {
+  const cfg = resolveGateway()
+  return cfg ? { available: true, label: `${cfg.name} · ${cfg.model}` } : { available: false, label: '' }
+}
+
 /** 是否正在用 Codex 当 AI 提供方 */
 export function codexSelected(): boolean {
   return (getSetting('ai.provider') ?? '') === 'codex-cli'
@@ -77,6 +163,8 @@ export function codexSelected(): boolean {
 
 /** 状态（同步部分） */
 function getCodexStatusSync(): CodexStatus {
+  const ai = appAiInfo()
+  const backend = codexBackend()
   return {
     installed: codexInstalled(),
     version: '',
@@ -87,20 +175,29 @@ function getCodexStatusSync(): CodexStatus {
     loginCode: pendingLogin?.code ?? '',
     loginError: lastLoginError,
     cwd: getCodexCwd(),
-    selected: codexSelected()
+    selected: codexSelected(),
+    backend,
+    appAiAvailable: ai.available,
+    appAiLabel: ai.label,
+    ready: codexInstalled() && (backend === 'app-ai' ? ai.available : false)
   }
 }
 
 /** Codex 完整状态 */
 export async function getCodexStatus(): Promise<CodexStatus> {
   const installed = codexInstalled()
-  const [version, login] = installed ? await Promise.all([codexVersion(), codexLoginInfo()]) : ['', { loggedIn: false, detail: '' }]
+  const backend = codexBackend()
+  const [version, login] = installed && backend === 'openai' ? await Promise.all([codexVersion(), codexLoginInfo()]) : [installed ? await codexVersion() : '', { loggedIn: false, detail: '' }]
+  const ai = appAiInfo()
   return {
     ...getCodexStatusSync(),
     installed,
     version,
     loggedIn: login.loggedIn,
-    loginDetail: login.detail
+    loginDetail: login.detail,
+    appAiAvailable: ai.available,
+    appAiLabel: ai.label,
+    ready: installed && (backend === 'app-ai' ? ai.available : login.loggedIn)
   }
 }
 
@@ -250,15 +347,20 @@ interface CodexItem {
  * 用 codex exec 跑一轮：新会话或续聊（sessionId）。
  * 事件从 stdout 的 JSONL 里解析，stderr 只留尾部报错用。
  */
-export function runCodexTurn(
+export async function runCodexTurn(
   input: { prompt: string; sessionId?: string; cwd: string; model?: string },
   handlers: CodexTurnHandlers
 ): Promise<CodexTurnResult> {
+  if (!codexInstalled()) throw new Error('还没装 Codex CLI：到「设置 → Codex CLI」点下载安装')
+  // app-ai 模式：每轮前同步 config.toml（模型/提供方可能变了），并把密钥经环境变量给子进程
+  let env = codexEnv()
+  if (codexBackend() === 'app-ai') {
+    await syncCodexConfig()
+    const cfg = resolveGateway()
+    if (!cfg) throw new Error('应用里还没有可用的 AI 提供方：到「设置 → 第三方 API 配置」加一个 AI 模型提供方')
+    env = codexEnv({ WORLDPRESS_AI_KEY: cfg.apiKey })
+  }
   return new Promise((resolve, reject) => {
-    if (!codexInstalled()) {
-      reject(new Error('还没装 Codex CLI：到「设置 → Codex CLI」点下载安装'))
-      return
-    }
     const common = ['-c', 'approval_policy="never"', '--skip-git-repo-check', '--json']
     const args = input.sessionId
       ? ['exec', 'resume', ...common, ...(input.model ? ['-m', input.model] : []), input.sessionId, '-']
@@ -269,7 +371,7 @@ export function runCodexTurn(
           ...(input.model ? ['-m', input.model] : []),
           '-'
         ]
-    const child = spawn(codexBin(), args, { cwd: input.cwd, env: codexEnv(), windowsHide: true })
+    const child = spawn(codexBin(), args, { cwd: input.cwd, env, windowsHide: true })
 
     let buffer = ''
     let stderr = ''

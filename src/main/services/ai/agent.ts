@@ -8,7 +8,8 @@ import { getSetting, setSetting } from '../db/repositories/settings.repo'
 import { getQuotaStatus } from '../account/quota.service'
 import { callGateway, resolveGateway, type GatewayMessage } from './gateway'
 import { localToolsEnabled } from './local-tools'
-import { codexSelected, getCodexCwd, runCodexTurn } from './codex.service'
+import { codexBackend, codexSelected, getCodexCwd, runCodexTurn } from './codex.service'
+import { codexInstalled } from './codex-runtime'
 import { runAiTool, toOpenAiTools } from './tools'
 import type { AiMessage, AiStatus, AiThread, AiToolCallInfo } from '@shared/types'
 
@@ -41,8 +42,29 @@ const MAX_TOOL_ROUNDS = 6
 
 /** AI 当前状态（是否已配置、用的哪个提供方和模型、额度） */
 export function getAiStatus(): AiStatus {
-  const cfg = resolveGateway()
   const quota = getQuotaStatus()
+  // Codex CLI 当提供方时：不走向量网关，状态看装没装 + 模型来源
+  if (codexSelected()) {
+    const backend = codexBackend()
+    const ai = resolveGateway()
+    const installed = codexInstalled()
+    const usable = installed && (backend === 'app-ai' ? Boolean(ai) : true)
+    return {
+      configured: usable,
+      providerId: 'codex-cli',
+      model: backend === 'app-ai' ? (ai?.model ?? '') : 'codex-cli',
+      baseUrl: '',
+      quota,
+      hint: !installed
+        ? 'Codex CLI 还没安装：到「设置 → Codex CLI」下载安装'
+        : backend === 'app-ai'
+          ? ai
+            ? `当前使用：Codex CLI（本机）· 模型来源：应用里的 AI（${ai.name} · ${ai.model}）`
+            : 'Codex CLI 用应用里的 AI，但还没配置 AI 提供方：到「设置 → 第三方 API 配置」加一个'
+          : '当前使用：Codex CLI（本机）· 用 ChatGPT 账号 / OpenAI Key（没登录就到「设置 → Codex CLI」登录）'
+    }
+  }
+  const cfg = resolveGateway()
   const savedModel = getSetting('ai.model') ?? ''
   return {
     configured: Boolean(cfg),
