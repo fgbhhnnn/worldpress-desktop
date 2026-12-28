@@ -22,6 +22,10 @@ export function AiAssistantPage({ navigate }: AiAssistantPageProps) {
   const [messages, setMessages] = useState<AiMessage[]>([])
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
+  /** 正在流式输出的正文（还没落库，直接拼在消息列表后面） */
+  const [streaming, setStreaming] = useState('')
+  /** 正在执行的工具名 */
+  const [runningTool, setRunningTool] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [providers, setProviders] = useState<ApiProviderConfig[]>([])
   const endRef = useRef<HTMLDivElement | null>(null)
@@ -55,10 +59,25 @@ export function AiAssistantPage({ navigate }: AiAssistantPageProps) {
     void refreshThreads()
   }, [refreshStatus, refreshThreads])
 
+  // 流式事件：正文片段往上拼，工具进度单独显示，整轮结束用落库结果替换
+  useEffect(() => {
+    return window.worldpress.ai.onEvent((event) => {
+      if (event.kind === 'delta') setStreaming((prev) => prev + event.data.text)
+      else if (event.kind === 'tool-start') setRunningTool(event.data.name)
+      else if (event.kind === 'tool-done') setRunningTool(null)
+      else if (event.kind === 'done') {
+        setActiveId(event.data.thread.id)
+        setMessages(event.data.messages)
+        setStreaming('')
+        setRunningTool(null)
+      }
+    })
+  }, [])
+
   // 新消息出来滚到底
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' })
-  }, [messages])
+  }, [messages, streaming, runningTool])
 
   const openThread = async (id: string): Promise<void> => {
     setActiveId(id)
@@ -95,6 +114,8 @@ export function AiAssistantPage({ navigate }: AiAssistantPageProps) {
       const result = await window.worldpress.ai.send(activeId, content)
       setActiveId(result.thread.id)
       setMessages(result.messages)
+      setStreaming('')
+      setRunningTool(null)
       await refreshThreads()
       await refreshStatus()
     } catch (err) {
@@ -236,7 +257,19 @@ export function AiAssistantPage({ navigate }: AiAssistantPageProps) {
                 </div>
               </div>
             ))}
-            {sending && <div className="hint">AI 正在思考…</div>}
+            {sending && (streaming || runningTool) && (
+              <div className="ai-msg ai-msg--assistant">
+                <div className="ai-msg__bubble">
+                  {runningTool && (
+                    <div className="ai-msg__tools">
+                      <span className="ai-tool">… {runningTool} 执行中</span>
+                    </div>
+                  )}
+                  {streaming && <div className="ai-msg__content">{streaming}</div>}
+                </div>
+              </div>
+            )}
+            {sending && !streaming && !runningTool && <div className="hint">AI 正在思考…</div>}
             <div ref={endRef} />
           </div>
 

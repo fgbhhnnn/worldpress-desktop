@@ -59,10 +59,23 @@ function estimateTokens(messages: GatewayMessage[], answer: string): number {
   return Math.max(1, Math.ceil(text.length / 4))
 }
 
-/** 发一条消息：没有 threadId 就新建会话；返回整段会话消息 */
+/** 流式回调：正文片段、工具开始/结束、整轮完成 */
+export interface StreamHandlers {
+  /** 收到一段正文 */
+  onDelta(text: string): void
+  /** 开始执行一个工具 */
+  onToolStart(name: string): void
+  /** 一个工具执行完 */
+  onToolDone(info: AiToolCallInfo): void
+  /** 整轮结束，落库后的完整会话 */
+  onDone(result: { thread: AiThread; messages: AiMessage[] }): void
+}
+
+/** 发一条消息：没有 threadId 就新建会话；边生成边回调，最后返回整段会话消息 */
 export async function sendAiMessage(
   threadId: string | null,
-  text: string
+  text: string,
+  handlers?: StreamHandlers
 ): Promise<{ thread: AiThread; messages: AiMessage[] }> {
   const trimmed = text.trim()
   if (!trimmed) throw new Error('消息不能为空')
@@ -90,7 +103,7 @@ export async function sendAiMessage(
   let answer = ''
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
-    const result = await callGateway(cfg, messages, tools)
+    const result = await callGateway(cfg, messages, tools, (delta) => handlers?.onDelta(delta))
 
     // 记账：优先用网关返回的 usage，没有就估算
     const tokensIn = result.tokensIn || 0
@@ -118,8 +131,11 @@ export async function sendAiMessage(
     })
 
     for (const call of result.toolCalls) {
+      handlers?.onToolStart(call.name)
       const outcome = await runAiTool(call.name, call.arguments)
-      toolInfos.push({ name: call.name, ok: outcome.ok, summary: outcome.summary })
+      const info: AiToolCallInfo = { name: call.name, ok: outcome.ok, summary: outcome.summary }
+      toolInfos.push(info)
+      handlers?.onToolDone(info)
       messages.push({
         role: 'tool',
         tool_call_id: call.id,
@@ -143,5 +159,7 @@ export async function sendAiMessage(
   repo.touchThread(thread.id)
 
   const finalThread = repo.getThread(thread.id) ?? thread
-  return { thread: finalThread, messages: repo.listMessages(thread.id) }
+  const result = { thread: finalThread, messages: repo.listMessages(thread.id) }
+  handlers?.onDone(result)
+  return result
 }

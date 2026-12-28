@@ -95,6 +95,11 @@ const bridge: WorldpressBridge = {
     threads: () => invoke(IPC.aiThreadsList),
     messages: (threadId) => invoke(IPC.aiMessages, { threadId }),
     send: (threadId, text) => invoke(IPC.aiSend, { threadId, text }),
+    onEvent: (callback) => {
+      const listener = (_event: unknown, aiEvent: import('@shared/types').AiStreamEvent) => callback(aiEvent)
+      ipcRenderer.on(IPC.aiEvent, listener)
+      return () => ipcRenderer.removeListener(IPC.aiEvent, listener)
+    },
     setProvider: (providerId) => invoke(IPC.aiSetProvider, { providerId }),
     deleteThread: (id) => invoke(IPC.aiThreadDelete, { id }),
     setModel: (model) => invoke(IPC.aiSetModel, { model })

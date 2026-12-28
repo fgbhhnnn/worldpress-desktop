@@ -6,6 +6,7 @@ import type {
   AccountOverview,
   AiMessage,
   AiStatus,
+  AiStreamEvent,
   AiThread,
   AppInfo,
   ApiProviderConfig,
@@ -134,8 +135,10 @@ export interface WorldpressBridge {
     status(): Promise<AiStatus>
     threads(): Promise<AiThread[]>
     messages(threadId: string): Promise<AiMessage[]>
-    /** 发一条消息，等 AI 答完返回整段会话消息 */
+    /** 发一条消息，等 AI 答完返回整段会话消息（期间通过 onEvent 流式推送） */
     send(threadId: string | null, text: string): Promise<{ thread: AiThread; messages: AiMessage[] }>
+    /** 订阅 AI 流式事件，返回取消订阅函数 */
+    onEvent(callback: (event: AiStreamEvent) => void): () => void
     deleteThread(id: string): Promise<void>
     /** 切换当前使用的 AI 提供方（第三方配置的 id） */
     setProvider(providerId: string): Promise<AiStatus>

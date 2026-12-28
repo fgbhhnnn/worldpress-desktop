@@ -86,6 +86,8 @@ export const IPC = {
   aiMessages: 'ai:messages',
   aiSend: 'ai:send',
   aiSetProvider: 'ai:set-provider',
+  /** 主进程 → 渲染层：AI 流式事件（正文片段 / 工具进度 / 完成） */
+  aiEvent: 'ai:event',
   aiSetModel: 'ai:set-model',
 
   /** 账号 / 额度 */

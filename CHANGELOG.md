@@ -78,5 +78,12 @@
 - [AI] 网关解析支持指定提供方（settings `ai.provider`），模型优先用该提供方的 defaultModel
 - [工程] 新增 src/shared/model-catalog.ts（模型目录）与 tests/model-catalog.test.ts
 
+## [0.1.2] - 2026-12-28 · AI 回答流式输出
+
+### 新增
+- [AI] 网关改为 SSE 流式（stream + stream_options 带 usage），正文片段边生成边回传，工具调用按 index 拼接
+- [AI] 新增 ai:event 事件通道：delta / tool-start / tool-done / done，只回给发起对话的窗口
+- [AI] AI 助手页面边收边显示正文，工具执行中单独提示，整轮结束用落库结果替换
+
 ### 文档
 - [截图] 新增 docs/screenshots 共 14 张页面截图（首页、站点、站点详情/内容/商品、模板库、模式中心、批量、AI 助手、运维、任务中心、账号、设置、新建站点弹窗）

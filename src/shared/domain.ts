@@ -260,6 +260,13 @@ export interface AiMessage {
 }
 
 /** AI 是否已配置 + 额度 */
+/** AI 流式事件：正文片段、工具开始/结束、整轮完成 */
+export type AiStreamEvent =
+  | { kind: 'delta'; data: { text: string } }
+  | { kind: 'tool-start'; data: { name: string } }
+  | { kind: 'tool-done'; data: AiToolCallInfo }
+  | { kind: 'done'; data: { thread: AiThread; messages: AiMessage[] } }
+
 export interface AiStatus {
   configured: boolean
   /** 当前用的第三方配置 id（如 openai / deepseek / ai-platform），没选为空 */

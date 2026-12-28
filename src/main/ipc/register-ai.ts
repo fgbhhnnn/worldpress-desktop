@@ -1,6 +1,7 @@
 /**
  * AI 助手 / 账号 / 审计 相关 IPC。
  */
+import { BrowserWindow, type IpcMainInvokeEvent } from 'electron'
 import { IPC } from '@shared/ipc'
 import { handle } from './helpers'
 import { getAiStatus, sendAiMessage, setAiModel, setAiProvider } from '../services/ai/agent'
@@ -17,9 +18,19 @@ export function registerAiIpc(): void {
     return null
   })
   handle(IPC.aiMessages, (payload: { threadId: string }) => aiRepo.listMessages(payload.threadId))
-  handle(IPC.aiSend, (payload: { threadId: string | null; text: string }) =>
-    sendAiMessage(payload.threadId ?? null, payload.text)
-  )
+  handle(IPC.aiSend, (payload: { threadId: string | null; text: string }, event: IpcMainInvokeEvent) => {
+    // 流式事件只回给发起这次对话的窗口
+    const sender = BrowserWindow.fromWebContents(event.sender)
+    const push = (kind: string, data: unknown): void => {
+      if (sender && !sender.isDestroyed()) sender.webContents.send(IPC.aiEvent, { kind, data })
+    }
+    return sendAiMessage(payload.threadId ?? null, payload.text, {
+      onDelta: (text) => push('delta', { text }),
+      onToolStart: (name) => push('tool-start', { name }),
+      onToolDone: (info) => push('tool-done', info),
+      onDone: (result) => push('done', result)
+    })
+  })
   handle(IPC.aiSetProvider, (payload: { providerId: string }) => setAiProvider(payload.providerId))
   handle(IPC.aiSetModel, (payload: { model: string }) => setAiModel(payload.model))
 
