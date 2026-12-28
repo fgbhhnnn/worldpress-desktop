@@ -151,6 +151,8 @@ export interface WorldpressBridge {
     status(): Promise<CodexStatus>
     /** 下载安装（创建任务，立即返回任务） */
     install(): Promise<TaskRecord>
+    /** 用本地安装包安装（弹文件选择框；没外网时用；取消返回 null） */
+    installFromFile(): Promise<CodexStatus | null>
     /** 开始设备码登录（ChatGPT 账号，浏览器自动打开） */
     loginStart(): Promise<CodexStatus>
     /** 取消设备码登录 */

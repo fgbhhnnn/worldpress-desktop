@@ -12,7 +12,7 @@ import { shell, app } from 'electron'
 import type { AiToolCallInfo, CodexStatus } from '@shared/types'
 import { getSetting, setSetting } from '../db/repositories/settings.repo'
 import type { TaskContext } from '../tasks/task-queue'
-import { codexBin, codexEnv, codexInstalled, ensureCodex } from './codex-runtime'
+import { codexBin, codexEnv, codexInstalled, ensureCodex, installCodexFromFile } from './codex-runtime'
 
 /** 设备码登录的进行中状态 */
 interface PendingLogin {
@@ -116,6 +116,12 @@ export async function installCodexTask(ctx: TaskContext): Promise<Record<string,
   ctx.log('info', `Codex CLI 已安装${status.version ? `（v${status.version}）` : ''}`)
   ctx.progress(100, 'Codex CLI 安装完成')
   return { installed: true, version: status.version }
+}
+
+/** 用本地安装包装 Codex CLI（没外网时用）：zip / tar.gz / Windows 的 codex.exe */
+export async function installCodexFromLocalFile(filePath: string): Promise<CodexStatus> {
+  await installCodexFromFile(filePath)
+  return getCodexStatus()
 }
 
 /** 设备码登录输出里的一次性码（兼容 ABCD-EFGH 和纯字母数字两种） */

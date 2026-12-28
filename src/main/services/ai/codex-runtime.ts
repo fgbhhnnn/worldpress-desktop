@@ -4,8 +4,8 @@
  * - 登录态/配置：独立 CODEX_HOME = userData/codex-home，不碰用户自己的 ~/.codex。
  * - 只按平台取对应包：Windows 用 .exe.zip，macOS / Linux 用 tar.gz。
  */
-import { spawn } from 'node:child_process'
-import { createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, chmodSync } from 'node:fs'
+import { spawn, spawnSync } from 'node:child_process'
+import { chmodSync, copyFileSync, createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs'
 import { arch, platform } from 'node:os'
 import { join } from 'node:path'
 import { Transform } from 'node:stream'
@@ -100,28 +100,54 @@ export async function ensureCodex(onProgress: (text: string) => void): Promise<s
   await download(url, archive, onProgress)
 
   onProgress('解压 Codex CLI')
+  extractCodexArchive(archive, asset.kind)
+  rmSync(archive, { force: true })
+  return codexBin()
+}
+
+/**
+ * 把下好的 Codex 安装包（zip / tar.gz）或单独的 codex.exe 装进 codex-runtime。
+ * 给没外网的人用：别人有网下好 GitHub Releases 里对应的文件，拷过来在这里选。
+ */
+export async function installCodexFromFile(filePath: string): Promise<string> {
+  const lower = filePath.toLowerCase()
+  if (lower.endsWith('.exe') && platform() === 'win32') {
+    copyFileSync(filePath, codexBin())
+    return codexBin()
+  }
+  if (lower.endsWith('.zip')) {
+    extractCodexArchive(filePath, 'zip')
+    return codexBin()
+  }
+  if (lower.endsWith('.tar.gz') || lower.endsWith('.tgz')) {
+    extractCodexArchive(filePath, 'tar.gz')
+    return codexBin()
+  }
+  throw new Error('只支持 GitHub Releases 里的 .zip / .tar.gz 安装包，或 Windows 的 codex.exe')
+}
+
+/** 解压安装包，把主程序（体积最大的文件）放到 codexBin */
+function extractCodexArchive(archive: string, kind: 'zip' | 'tar.gz'): void {
+  const dir = codexRuntimeDir()
   const tmp = join(dir, 'unpack')
   rmSync(tmp, { recursive: true, force: true })
   mkdirSync(tmp, { recursive: true })
-  if (asset.kind === 'zip') {
+  if (kind === 'zip') {
     new AdmZip(archive).extractAllTo(tmp, true)
   } else {
-    await new Promise<void>((resolve, reject) => {
-      const child = spawn('tar', ['-xzf', archive, '-C', tmp])
-      child.on('error', reject)
-      child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`解压 Codex CLI 失败，退出码 ${code}`))))
-    })
+    const result = spawnSync('tar', ['-xzf', archive, '-C', tmp], { encoding: 'utf8' })
+    if (result.status !== 0) throw new Error(`解压 Codex CLI 失败：${(result.stderr || '').trim().split('\n').slice(-1)[0] || `退出码 ${result.status}`}`)
   }
   // 包里就一个主程序（名字带平台后缀），找体积最大的文件当主程序
-  const files = readdirSync(tmp).map((name) => ({ name, path: join(tmp, name) }))
+  const files = readdirSync(tmp)
+    .map((name) => ({ name, path: join(tmp, name) }))
     .filter((item) => statSync(item.path).isFile())
   const main = files.sort((a, b) => statSync(b.path).size - statSync(a.path).size)[0]
-  if (!main) throw new Error('Codex CLI 压缩包里没有可执行文件')
+  if (!main) throw new Error('安装包里没有可执行文件')
+  rmSync(codexBin(), { force: true })
   renameSync(main.path, codexBin())
   if (platform() !== 'win32') chmodSync(codexBin(), 0o755)
   rmSync(tmp, { recursive: true, force: true })
-  rmSync(archive, { force: true })
-  return codexBin()
 }
 
 /** 子进程环境：CODEX_HOME 指向应用自己的目录 */

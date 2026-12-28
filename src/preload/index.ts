@@ -108,6 +108,7 @@ const bridge: WorldpressBridge = {
   codex: {
     status: () => invoke(IPC.codexStatus),
     install: () => invoke(IPC.codexInstall),
+    installFromFile: () => invoke(IPC.codexInstallFromFile),
     loginStart: () => invoke(IPC.codexLoginStart),
     loginCancel: () => invoke(IPC.codexLoginCancel),
     loginApiKey: (apiKey) => invoke(IPC.codexLoginApiKey, { apiKey }),

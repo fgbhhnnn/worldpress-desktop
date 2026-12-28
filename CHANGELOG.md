@@ -121,6 +121,7 @@
 - [AI] AI 助手提供方下拉新增「Codex CLI（本机）」：选中后整轮对话走 `codex exec --json`，续聊用 `codex exec resume`（session id 存在 ai_threads.codex_session，迁移 v3），命令和改文件边跑边显示在消息上
 - [AI] Codex 只能读写设置里的「工作目录」（默认 userData/codex-workspace），sandbox 用 workspace-write，approval_policy=never（非交互环境不能弹审批）
 - [工程] 任务新增 tasks:get 通道（按 id 查单个任务进度）
+- [新增] Codex CLI 卡片新增「从本地安装包安装」：选 GitHub Releases 下好的 zip / tar.gz / Windows 的 codex.exe 离线装（没外网/连不上 GitHub 时用）；安装包格式校验，只支持上述三种
 
 ### 文档
 - [截图] 新增 docs/screenshots 共 14 张页面截图（首页、站点、站点详情/内容/商品、模板库、模式中心、批量、AI 助手、运维、任务中心、账号、设置、新建站点弹窗）

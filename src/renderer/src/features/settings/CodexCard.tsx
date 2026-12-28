@@ -57,6 +57,17 @@ export function CodexCard() {
     }
   }
 
+  /** 用本地安装包装（没外网：别人下好 GitHub Releases 的文件拷过来选它） */
+  const installFromFile = async (): Promise<void> => {
+    setError(null)
+    try {
+      const fresh = await window.worldpress.codex.installFromFile()
+      if (fresh) setStatus(fresh)
+    } catch (err) {
+      setError(toErrorMessage(err))
+    }
+  }
+
   const login = async (): Promise<void> => {
     setError(null)
     try {
@@ -131,9 +142,14 @@ export function CodexCard() {
             <dd>
               {status.installed ? `已安装${status.version ? ` v${status.version}` : ''}` : '未安装'}
               {!status.installed && (
-                <Button size="sm" variant="ghost" loading={watching && !status.loginPending} onClick={() => void install()}>
-                  下载安装（约 120–200MB）
-                </Button>
+                <>
+                  <Button size="sm" variant="ghost" loading={watching && !status.loginPending} onClick={() => void install()}>
+                    下载安装（约 120–200MB）
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => void installFromFile()}>
+                    从本地安装包安装
+                  </Button>
+                </>
               )}
             </dd>
           </div>

@@ -95,6 +95,7 @@ export const IPC = {
   /** Codex CLI（本机） */
   codexStatus: 'codex:status',
   codexInstall: 'codex:install',
+  codexInstallFromFile: 'codex:install-from-file',
   codexLoginStart: 'codex:login-start',
   codexLoginCancel: 'codex:login-cancel',
   codexLoginApiKey: 'codex:login-api-key',
