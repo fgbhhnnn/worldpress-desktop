@@ -30,17 +30,34 @@ async function wp(siteDir: string, args: string[], title: string): Promise<strin
   return result.stdout.trim()
 }
 
+/** 正在跑的预览任务：同一模板同时只允许一个（连点两下不会互相踩目录） */
+const running = new Map<string, Promise<void>>()
+
 /** 本地预览任务：template.preview */
 export async function previewTemplateTask(ctx: TaskContext, payload: Record<string, unknown>): Promise<Record<string, unknown>> {
   const templateId = String(payload.templateId ?? '')
   const template = getTemplate(templateId)
   if (!template) throw new Error('模板不存在')
+  if (running.has(templateId)) throw new Error('这套模板正在准备预览，等刚才那次跑完（或先取消它）')
+  const gate = (async () => {})()
+  running.set(templateId, gate)
+  void gate
+  try {
+    return await runPreview(ctx, templateId, template)
+  } finally {
+    running.delete(templateId)
+  }
+}
+
+/** 真正的预览流程 */
+async function runPreview(ctx: TaskContext, templateId: string, template: NonNullable<ReturnType<typeof getTemplate>>): Promise<Record<string, unknown>> {
 
   const port = portFor(templateId)
   ctx.progress(5, '准备本地运行环境')
+  if (ctx.isCanceled()) throw new Error('已取消')
   await ensureRuntime((text) => ctx.progress(10, text))
 
-  ctx.progress(30, '准备预览站点')
+  ctx.progress(30, '复制 WordPress 文件到预览目录（首次约 1 分钟，之后不再复制）')
   const siteDir = await prepareSite(templateId, port)
 
   if (!previewInstalled(templateId)) {

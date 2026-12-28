@@ -5,10 +5,12 @@
  * 端口固定从 8291 起按模板分配，重启后同一模板还是同一个地址。
  */
 import { spawn, type ChildProcess } from 'node:child_process'
-import { cpSync, createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { Transform } from 'node:stream'
+import { createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { arch, platform } from 'node:os'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
+import { cp } from 'node:fs/promises'
 import { pipeline } from 'node:stream/promises'
 import { app, shell } from 'electron'
 import AdmZip from 'adm-zip'
@@ -67,19 +69,33 @@ function phpBin(): string {
   return join(runtimeDir(), 'php', platform() === 'win32' ? 'php.exe' : 'php')
 }
 
-/** 带进度的下载 */
+/**
+ * 带进度的下载：流式写盘，进度最多 250ms 报一次。
+ * 不能每收一块就回报一次——那会把任务进度写库和界面更新刷爆，主进程直接卡死。
+ */
 async function download(url: string, dest: string, onProgress: (text: string) => void): Promise<void> {
   const res = await fetch(url, { signal: AbortSignal.timeout(10 * 60_000) })
   if (!res.ok || !res.body) throw new Error(`下载失败 HTTP ${res.status}：${url}`)
   const total = Number(res.headers.get('content-length') ?? 0)
   let received = 0
-  const file = createWriteStream(dest)
-  for await (const chunk of res.body as AsyncIterable<Uint8Array>) {
-    file.write(chunk)
-    received += chunk.byteLength
-    if (total > 0) onProgress(`${Math.round((received / total) * 100)}%`)
-  }
-  await new Promise((resolve) => file.end(resolve))
+  let lastReport = 0
+  let lastPct = -1
+  const counter = new Transform({
+    transform(chunk: Buffer, _encoding, callback) {
+      received += chunk.length
+      const now = Date.now()
+      if (total > 0 && (now - lastReport > 250 || received === total)) {
+        const pct = Math.min(100, Math.round((received / total) * 100))
+        if (pct !== lastPct) {
+          lastPct = pct
+          lastReport = now
+          onProgress(`${pct}%`)
+        }
+      }
+      callback(null, chunk)
+    }
+  })
+  await pipeline(Readable.fromWeb(res.body as import('node:stream/web').ReadableStream), counter, createWriteStream(dest))
 }
 
 /** 解压 tar.gz（系统自带 tar，Windows 10 以上也有） */
@@ -100,7 +116,7 @@ export async function ensureRuntime(onProgress: (text: string) => void): Promise
     if (!asset) throw new Error(`本地预览暂不支持这个系统（${platform()} ${arch()}）`)
     onProgress('下载 PHP 运行时（约 9MB，只需一次）')
     const archive = join(dir, asset.file)
-    await download(asset.url, archive, (pct) => onProgress(`下载 PHP ${pct}`))
+    await download(asset.url, archive, (pct) => onProgress(`下载 PHP 运行时 ${pct}`))
     if (asset.kind === 'zip') {
       mkdirSync(join(dir, 'php'), { recursive: true })
       new AdmZip(archive).extractAllTo(join(dir, 'php'), true)
@@ -156,10 +172,13 @@ require_once ABSPATH . 'wp-settings.php';
 `
 }
 
-/** 复制目录（Node 自带 cpSync，跨平台） */
+/**
+ * 复制目录：用 fs.promises.cp（异步逐个复制），不能用 cpSync——
+ * WordPress 有几千个文件，同步复制会把主进程卡住十几秒，界面就「未响应」。
+ */
 async function copyDir(from: string, to: string): Promise<void> {
   mkdirSync(to, { recursive: true })
-  cpSync(from, to, { recursive: true })
+  await cp(from, to, { recursive: true, force: true })
 }
 
 /** 准备某套模板的预览站点目录（已存在则直接复用，改动都留着） */
@@ -168,6 +187,7 @@ export async function prepareSite(templateId: string, port: number): Promise<str
   if (existsSync(join(dir, 'wp-config.php'))) return dir
   await copyDir(join(runtimeDir(), 'wordpress'), dir)
   // SQLite 插件 + db.php drop-in
+  // 只解 sqlite 插件（几十个文件），体积很小
   const zip = new AdmZip(join(runtimeDir(), 'sqlite.zip'))
   zip.extractAllTo(join(dir, 'wp-content', 'plugins'), true)
   const dropin = readFileSync(join(dir, 'wp-content', 'plugins', 'sqlite-database-integration', 'db.copy'), 'utf8')

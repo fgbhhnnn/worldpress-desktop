@@ -101,7 +101,10 @@
 - [模板] 每套模板一个独立预览目录 preview-sites/<templateId>，改过的内容一直留着，再点预览直接打开
 - [模板] 预览后台账号 admin / worldpress，只监听 127.0.0.1，端口按模板固定（8291 起）；应用退出自动停掉全部预览
 - [修复] Windows 上 PHP 运行时 404：static-php-cli 的 common 没有 Windows 包，Windows 改用 windows/spc-max 的 php-8.4.8-cli-win.zip（单文件 php.exe，含 sqlite3 / pdo_sqlite / curl / gd / zip）
-- [修复] 复制预览站点目录改用 fs.cpSync，不再依赖 tar；解压 tar.gz 仍用系统 tar
+- [修复] 复制预览站点目录不再依赖 tar
+- [修复] 预览时整个界面卡死「未响应」：主进程复制 WordPress 改用 fs.promises.cp 异步逐个复制（原来是 cpSync 同步复制几千个文件）；下载进度最多 250ms 汇报一次（原来每收一块就写库+推界面，把任务进度和事件刷爆）
+- [修复] 同一模板连点两次预览会互相踩目录：加同模板互斥，第二次直接提示等上一次跑完
+- [修复] 准备预览站点步骤文案写明首次约 1 分钟、之后不再复制
 
 ### 文档
 - [截图] 新增 docs/screenshots 共 14 张页面截图（首页、站点、站点详情/内容/商品、模板库、模式中心、批量、AI 助手、运维、任务中心、账号、设置、新建站点弹窗）
